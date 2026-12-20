@@ -9,9 +9,9 @@ Ferramenta de engenharia de imagens do Windows, desenvolvida em C#/.NET 10, WPF 
 - CLI em PT-BR para detectar ferramentas, validar perfis, simular alterações, analisar imagens WIM/ESD com DISM, preparar cópia de mídia, validar XML autônomo, montar/confirmar/descartar imagens de trabalho e reconstruir ISO.
 - Inspeção de ISO 9660 e UDF com SHA-256. A análise monta a origem temporariamente para leitura, encontra `sources\\install.wim`/`install.esd`, consulta índices/edições/arquitetura/versão com DISM, verifica arquivos comuns de boot BIOS/UEFI e solicita desmontagem em `finally`.
 - Logs JSON Lines estruturados, com rotação limitada e exportação ZIP. O mecanismo de montagem protege a origem usando cópia de trabalho; ESD é exportado para WIM antes da montagem e há recuperação de sessão registrada.
-- Preparação de área de trabalho isolada a partir de ISO, aplicação atômica de `autounattend.xml` validado e reconstrução com argumentos BIOS/UEFI tipados e inspeção estrutural antes da publicação do arquivo final.
+- Preparação de área de trabalho isolada a partir de ISO, formulário PT-BR para gerar XML seguro de idioma/região/teclado/fuso/nome/arquitetura, aplicação atômica de `autounattend.xml` validado e reconstrução com argumentos BIOS/UEFI tipados e inspeção estrutural antes da publicação do arquivo final.
 
-A interface atual compila e os testes automatizados cobrem a lógica com executores simulados. O ESD x64 real do pendrive foi consultado somente para leitura e mostrou quatro edições. Foi criada uma imagem UDF de dados da pasta x64 para inspeção; ela não é inicializável. A tentativa local montou a imagem e chegou ao DISM, que exigiu elevação (código 740). A inspeção completa e a reconstrução com `oscdimg` ainda não foram validadas em ISO inicializável.
+A interface inicia maximizada na área útil do monitor e mantém os controles para restaurar e redimensionar. Os testes automatizados cobrem a lógica com executores simulados. O ESD x64 real do pendrive foi consultado somente para leitura e mostrou quatro edições. Foi criada uma imagem UDF de dados da pasta x64 para inspeção; ela não é inicializável. A tentativa local montou a imagem e chegou ao DISM, que exigiu elevação (código 740). A inspeção completa e a reconstrução com `oscdimg` ainda não foram validadas em ISO inicializável.
 
 ## O que falta
 

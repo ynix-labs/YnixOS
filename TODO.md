@@ -8,12 +8,13 @@
 - [x] Fluxo de inspeção ISO em modo de leitura, hash, descoberta de imagem e desmontagem solicitada na limpeza; a inspeção da mídia UDF disponível chegou ao DISM, mas a enumeração por ISO real segue pendente por exigir elevação.
 - [x] Simulação de prontidão verifica estrutura, caminhos e ferramentas, sem alterar arquivos.
 - [x] XML autônomo restrito validado e aplicado atomicamente a cópia gerenciada de mídia.
+- [x] Formulário desktop gera XML autônomo PT-BR com valores editáveis e validação estrutural antes de gravar; compatibilidade por compilação Windows ainda pendente de Windows SIM.
 - [x] Preparação de área de trabalho isolada com manifesto e proteção contra links de reanálise.
 - [x] Ciclo DISM implementado com cópia, exportação ESD→WIM, montagem, confirmação/descarte e recuperação de sessão; o ciclo completo com DISM real ainda precisa ser executado em cópia de laboratório.
 - [x] Reconstrutor de ISO com argumentos BIOS/UEFI, validação estrutural temporária, hash e publicação sem sobrescrita.
 - [x] Comando `validar-iso` verifica a estrutura final, edições e presença de inicialização BIOS/UEFI.
 - [x] Interface responsiva em PT-BR; documentação de uso e segurança.
-- [x] Compilação sem avisos/erros e 29 testes automatizados aprovados (última execução: 20/12/2026).
+- [x] Compilação sem avisos/erros e 30 testes automatizados aprovados (última execução: 20/12/2026).
 - [ ] Testar inspeção e preparação com uma ISO real.
 - [ ] Executar montagem/confirmação/descarte usando DISM real numa cópia de laboratório.
 - [ ] Instalar/detectar Windows ADK e reconstruir ISO real com `oscdimg`.

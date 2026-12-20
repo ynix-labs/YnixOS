@@ -24,26 +24,33 @@ public sealed class AsyncCommand(Func<Task> execute) : ICommand
 
 public sealed class BuilderViewModel : ObservableObject
 {
-    private string _isoPath = ""; private string _outputPath = ""; private string _answerFilePath = ""; private string _mediaDirectory = ""; private string _status = "Pronto. Selecione uma ISO para analisar."; private string _report = "Nenhuma imagem foi analisada ainda."; private CustomizationProfile? _selectedProfile;
+    private string _isoPath = ""; private string _outputPath = ""; private string _answerFilePath = ""; private string _mediaDirectory = ""; private string _uiLanguage = "pt-BR"; private string _userLocale = "pt-BR"; private string _inputLocale = "0416:00000416"; private string _timeZone = "E. South America Standard Time"; private string _computerName = ""; private string _architecture = "x64"; private string _status = "Pronto. Selecione uma ISO para analisar."; private string _report = "Nenhuma imagem foi analisada ainda."; private CustomizationProfile? _selectedProfile;
     private readonly string _profileDirectory = Path.Combine(AppContext.BaseDirectory, "profiles");
     private readonly StructuredFileLogger _logger;
     private readonly ProfileService _profiles;
     private readonly IsoInspectionService _isoInspection;
     private readonly DryRunService _dryRun;
     private readonly UnattendService _unattend;
+    private readonly UnattendFileService _unattendFiles;
     private readonly UnattendMediaService _unattendMedia;
     private readonly IsoWorkspaceService _isoWorkspace;
     private readonly IsoBuildService _isoBuild;
-    public BuilderViewModel(StructuredFileLogger logger, ProfileService profiles, IsoInspectionService isoInspection, DryRunService dryRun, UnattendService unattend, UnattendMediaService unattendMedia, IsoWorkspaceService isoWorkspace, IsoBuildService isoBuild)
+    public BuilderViewModel(StructuredFileLogger logger, ProfileService profiles, IsoInspectionService isoInspection, DryRunService dryRun, UnattendService unattend, UnattendFileService unattendFiles, UnattendMediaService unattendMedia, IsoWorkspaceService isoWorkspace, IsoBuildService isoBuild)
     {
-        _logger = logger; _profiles = profiles; _isoInspection = isoInspection; _dryRun = dryRun; _unattend = unattend; _unattendMedia = unattendMedia; _isoWorkspace = isoWorkspace; _isoBuild = isoBuild;
-        InspectIsoCommand = new AsyncCommand(InspectIsoAsync); ValidateProfileCommand = new AsyncCommand(ValidateProfileAsync); DryRunCommand = new AsyncCommand(RunDryRunAsync); ValidateUnattendCommand = new AsyncCommand(ValidateUnattendAsync); ApplyUnattendCommand = new AsyncCommand(ApplyUnattendAsync); PrepareMediaCommand = new AsyncCommand(PrepareMediaAsync); BuildIsoCommand = new AsyncCommand(BuildIsoAsync);
+        _logger = logger; _profiles = profiles; _isoInspection = isoInspection; _dryRun = dryRun; _unattend = unattend; _unattendFiles = unattendFiles; _unattendMedia = unattendMedia; _isoWorkspace = isoWorkspace; _isoBuild = isoBuild;
+        InspectIsoCommand = new AsyncCommand(InspectIsoAsync); ValidateProfileCommand = new AsyncCommand(ValidateProfileAsync); DryRunCommand = new AsyncCommand(RunDryRunAsync); GenerateUnattendCommand = new AsyncCommand(GenerateUnattendAsync); ValidateUnattendCommand = new AsyncCommand(ValidateUnattendAsync); ApplyUnattendCommand = new AsyncCommand(ApplyUnattendAsync); PrepareMediaCommand = new AsyncCommand(PrepareMediaAsync); BuildIsoCommand = new AsyncCommand(BuildIsoAsync);
     }
     public System.Collections.ObjectModel.ObservableCollection<CustomizationProfile> Profiles { get; } = [];
     public string IsoPath { get => _isoPath; set => Set(ref _isoPath, value); }
     public string OutputPath { get => _outputPath; set => Set(ref _outputPath, value); }
     public string AnswerFilePath { get => _answerFilePath; set => Set(ref _answerFilePath, value); }
     public string MediaDirectory { get => _mediaDirectory; set => Set(ref _mediaDirectory, value); }
+    public string UiLanguage { get => _uiLanguage; set => Set(ref _uiLanguage, value); }
+    public string UserLocale { get => _userLocale; set => Set(ref _userLocale, value); }
+    public string InputLocale { get => _inputLocale; set => Set(ref _inputLocale, value); }
+    public string TimeZone { get => _timeZone; set => Set(ref _timeZone, value); }
+    public string ComputerName { get => _computerName; set => Set(ref _computerName, value); }
+    public string Architecture { get => _architecture; set => Set(ref _architecture, value); }
     public string Status { get => _status; set => Set(ref _status, value); }
     public string Report { get => _report; set => Set(ref _report, value); }
     public CustomizationProfile? SelectedProfile { get => _selectedProfile; set { if (Set(ref _selectedProfile, value)) Raise(nameof(ProfileSummary)); } }
@@ -52,6 +59,7 @@ public sealed class BuilderViewModel : ObservableObject
     public ICommand InspectIsoCommand { get; }
     public ICommand ValidateProfileCommand { get; }
     public ICommand DryRunCommand { get; }
+    public ICommand GenerateUnattendCommand { get; }
     public ICommand ValidateUnattendCommand { get; }
     public ICommand ApplyUnattendCommand { get; }
     public ICommand PrepareMediaCommand { get; }
@@ -125,6 +133,22 @@ public sealed class BuilderViewModel : ObservableObject
             await LogAsync("unattend-validate", watch, result.IsValid ? "success" : "failed", result.IsValid ? null : "unattend.invalid");
         }
         catch (Exception ex) { Status = "Falha na validação do XML: " + MensagemPt(ex.Message); await LogAsync("unattend-validate", watch, "failed", ex.GetType().Name); }
+    }
+
+    private async Task GenerateUnattendAsync()
+    {
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        try
+        {
+            var options = new UnattendOptions(UiLanguage.Trim(), UserLocale.Trim(), InputLocale.Trim(), TimeZone.Trim(), string.IsNullOrWhiteSpace(ComputerName) ? null : ComputerName.Trim(), Architecture.Trim());
+            var directory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "YnixOS Builder", "respostas");
+            var generated = await _unattendFiles.GenerateAsync(options, directory);
+            AnswerFilePath = generated.FilePath;
+            Report = $"XML gerado e validado em: {generated.FilePath}\nTamanho: {generated.SizeBytes:N0} bytes\nSHA-256: {generated.Sha256}\nIdioma: {options.UiLanguage}\nRegião: {options.UserLocale}\nTeclado: {options.InputLocale}\nFuso horário: {options.TimeZone}\nNome do computador: {options.ComputerName ?? "mantido pelo instalador"}\nArquitetura: {options.Architecture}\n\nNenhuma credencial foi incluída. Revise o XML antes de aplicá-lo à cópia da mídia.";
+            Status = "XML seguro gerado e selecionado para validação ou aplicação.";
+            await LogAsync("unattend-generate", watch, "success", null);
+        }
+        catch (Exception ex) { Status = "Falha ao gerar o XML: " + MensagemPt(ex.Message); await LogAsync("unattend-generate", watch, "failed", ex.GetType().Name); }
     }
 
     private async Task ApplyUnattendAsync()

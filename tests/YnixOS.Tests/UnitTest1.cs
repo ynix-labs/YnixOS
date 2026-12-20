@@ -75,6 +75,31 @@ public class StructuredLogTests
     [Fact] public async Task WritesStructuredJsonAndRotatesWithinRetention() { var dir = Path.Combine(Path.GetTempPath(), $"ynix-logs-{Guid.NewGuid():N}"); try { var logger = new StructuredFileLogger(dir, 1024, 2); var entry = new OperationLogEntry(DateTimeOffset.UtcNow, "build", "test", "operation", 0, 10, "success", null, []); for (var i = 0; i < 40; i++) await logger.WriteAsync(entry); Assert.True(File.Exists(Path.Combine(dir, "operations.jsonl"))); Assert.True(File.Exists(Path.Combine(dir, "operations.1.jsonl"))); Assert.True(File.Exists(Path.Combine(dir, "operations.2.jsonl"))); Assert.False(File.Exists(Path.Combine(dir, "operations.3.jsonl"))); var first = File.ReadLines(Path.Combine(dir, "operations.jsonl")).First(); Assert.Equal("operation", JsonDocument.Parse(first).RootElement.GetProperty("Operation").GetString()); } finally { if (Directory.Exists(dir)) Directory.Delete(dir, true); } }
 }
 
+public class UnattendFileTests
+{
+    [Fact] public async Task GeneratesBrazilianPortugueseXmlWithoutOverwritingAndValidatesBeforeSaving()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), $"ynix-answer-{Guid.NewGuid():N}");
+        try
+        {
+            var options = new UnattendOptions("pt-BR", "pt-BR", "0416:00000416", "E. South America Standard Time", "YNIX-PTBR", "x64");
+            var service = new UnattendFileService();
+            var first = await service.GenerateAsync(options, directory);
+            var second = await service.GenerateAsync(options, directory);
+            var xml = await File.ReadAllTextAsync(first.FilePath);
+            Assert.NotEqual(first.FilePath, second.FilePath);
+            Assert.True(first.SizeBytes > 0);
+            Assert.Equal(64, first.Sha256.Length);
+            Assert.True(new UnattendService().Validate(xml).IsValid);
+            Assert.Contains("pt-BR", xml);
+            Assert.Contains("0416:00000416", xml);
+            Assert.Contains("YNIX-PTBR", xml);
+            Assert.Empty(Directory.EnumerateFiles(directory, "*.tmp"));
+        }
+        finally { if (Directory.Exists(directory)) Directory.Delete(directory, true); }
+    }
+}
+
 public class ImageMountLifecycleTests
 {
     [Fact] public void RejectsWorkFolderOnTheRemovableSourceDrive()
