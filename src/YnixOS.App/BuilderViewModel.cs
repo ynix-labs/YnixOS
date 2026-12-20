@@ -24,13 +24,26 @@ public sealed class AsyncCommand(Func<Task> execute) : ICommand
 
 public sealed class BuilderViewModel : ObservableObject
 {
-    private string _isoPath = ""; private string _outputPath = ""; private string _status = "Pronto. Selecione uma ISO para analisar."; private string _report = "Nenhuma imagem foi analisada ainda."; private CustomizationProfile? _selectedProfile;
+    private string _isoPath = ""; private string _outputPath = ""; private string _answerFilePath = ""; private string _mediaDirectory = ""; private string _status = "Pronto. Selecione uma ISO para analisar."; private string _report = "Nenhuma imagem foi analisada ainda."; private CustomizationProfile? _selectedProfile;
     private readonly string _profileDirectory = Path.Combine(AppContext.BaseDirectory, "profiles");
-    private readonly StructuredFileLogger _logger = new(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "YnixOS Builder", "logs"));
-    public BuilderViewModel() { InspectIsoCommand = new AsyncCommand(InspectIsoAsync); ValidateProfileCommand = new AsyncCommand(ValidateProfileAsync); DryRunCommand = new AsyncCommand(RunDryRunAsync); }
+    private readonly StructuredFileLogger _logger;
+    private readonly ProfileService _profiles;
+    private readonly IsoInspectionService _isoInspection;
+    private readonly DryRunService _dryRun;
+    private readonly UnattendService _unattend;
+    private readonly UnattendMediaService _unattendMedia;
+    private readonly IsoWorkspaceService _isoWorkspace;
+    private readonly IsoBuildService _isoBuild;
+    public BuilderViewModel(StructuredFileLogger logger, ProfileService profiles, IsoInspectionService isoInspection, DryRunService dryRun, UnattendService unattend, UnattendMediaService unattendMedia, IsoWorkspaceService isoWorkspace, IsoBuildService isoBuild)
+    {
+        _logger = logger; _profiles = profiles; _isoInspection = isoInspection; _dryRun = dryRun; _unattend = unattend; _unattendMedia = unattendMedia; _isoWorkspace = isoWorkspace; _isoBuild = isoBuild;
+        InspectIsoCommand = new AsyncCommand(InspectIsoAsync); ValidateProfileCommand = new AsyncCommand(ValidateProfileAsync); DryRunCommand = new AsyncCommand(RunDryRunAsync); ValidateUnattendCommand = new AsyncCommand(ValidateUnattendAsync); ApplyUnattendCommand = new AsyncCommand(ApplyUnattendAsync); PrepareMediaCommand = new AsyncCommand(PrepareMediaAsync); BuildIsoCommand = new AsyncCommand(BuildIsoAsync);
+    }
     public System.Collections.ObjectModel.ObservableCollection<CustomizationProfile> Profiles { get; } = [];
     public string IsoPath { get => _isoPath; set => Set(ref _isoPath, value); }
     public string OutputPath { get => _outputPath; set => Set(ref _outputPath, value); }
+    public string AnswerFilePath { get => _answerFilePath; set => Set(ref _answerFilePath, value); }
+    public string MediaDirectory { get => _mediaDirectory; set => Set(ref _mediaDirectory, value); }
     public string Status { get => _status; set => Set(ref _status, value); }
     public string Report { get => _report; set => Set(ref _report, value); }
     public CustomizationProfile? SelectedProfile { get => _selectedProfile; set { if (Set(ref _selectedProfile, value)) Raise(nameof(ProfileSummary)); } }
@@ -39,6 +52,10 @@ public sealed class BuilderViewModel : ObservableObject
     public ICommand InspectIsoCommand { get; }
     public ICommand ValidateProfileCommand { get; }
     public ICommand DryRunCommand { get; }
+    public ICommand ValidateUnattendCommand { get; }
+    public ICommand ApplyUnattendCommand { get; }
+    public ICommand PrepareMediaCommand { get; }
+    public ICommand BuildIsoCommand { get; }
 
     public async Task LoadProfilesAsync()
     {
@@ -46,7 +63,7 @@ public sealed class BuilderViewModel : ObservableObject
         if (!Directory.Exists(_profileDirectory)) { Status = "A pasta de perfis não foi encontrada junto ao aplicativo."; return; }
         foreach (var file in Directory.EnumerateFiles(_profileDirectory, "*.json").OrderBy(x => x))
         {
-            var loaded = await new ProfileService().LoadAsync(file);
+            var loaded = await _profiles.LoadAsync(file);
             if (loaded.Profile is not null && loaded.Issues.Count == 0) Profiles.Add(loaded.Profile);
         }
         SelectedProfile = Profiles.FirstOrDefault();
@@ -60,8 +77,8 @@ public sealed class BuilderViewModel : ObservableObject
         {
             if (string.IsNullOrWhiteSpace(IsoPath)) { Status = "Selecione uma ISO de origem primeiro."; return; }
             Status = "Analisando a ISO. O Windows poderá solicitar permissão para montar a origem somente para leitura…";
-            var result = await new IsoInspectionService().InspectAsync(IsoPath);
-            Report = $"SHA-256  {result.Sha256}\nTamanho  {result.SizeBytes:N0} bytes\nImagem de instalação  {Path.GetFileName(result.InstallImagePath)}\nEdições  {string.Join(", ", result.Image.Editions.Select(e => $"{e.Index}: {e.Name}"))}\nInicialização BIOS  {(result.HasBiosBoot ? "arquivo encontrado" : "arquivo não encontrado")}\nInicialização UEFI  {(result.HasUefiBoot ? "arquivo encontrado" : "arquivo não encontrado")}\nArquitetura  {string.Join(", ", result.Image.Editions.Select(e => e.Architecture).Where(a => a is not null).Distinct())}\nVersão do Windows  {string.Join(", ", result.Image.Editions.Select(e => e.Version).Where(v => v is not null).Distinct())}";
+            var result = await _isoInspection.InspectAsync(IsoPath);
+            Report = $"SHA-256  {result.Sha256}\nTamanho  {result.SizeBytes:N0} bytes\nImagem de instalação  {result.InstallImageRelativePath}\nEdições  {string.Join(", ", result.Image.Editions.Select(e => $"{e.Index}: {e.Name}"))}\nInicialização BIOS  {(result.HasBiosBoot ? "arquivo encontrado" : "arquivo não encontrado")}\nInicialização UEFI  {(result.HasUefiBoot ? "arquivo encontrado" : "arquivo não encontrado")}\nArquitetura  {string.Join(", ", result.Image.Editions.Select(e => e.Architecture).Where(a => a is not null).Distinct())}\nVersão do Windows  {string.Join(", ", result.Image.Editions.Select(e => e.Version).Where(v => v is not null).Distinct())}";
             Status = "Análise da ISO concluída. Isso não comprova que a mídia inicializa.";
             await LogAsync("iso-inspect", watch, "success", null);
         }
@@ -83,7 +100,7 @@ public sealed class BuilderViewModel : ObservableObject
         var watch = System.Diagnostics.Stopwatch.StartNew();
         try
         {
-            var result = await new DryRunService().PlanAsync(SelectedProfile, IsoPath, OutputPath);
+            var result = await _dryRun.PlanAsync(SelectedProfile, IsoPath, OutputPath);
             var lines = new List<string> { $"Perfil: {SelectedProfile.Name}", $"Resultado: {(result.CanProceed ? "apto para prosseguir" : "bloqueado")}", "", "Etapas planejadas:" };
             lines.AddRange(result.Operations.Select((op, i) => $"{i + 1}. {op.Description} — {RiskPt(op.Risk)}"));
             lines.Add(""); lines.Add("Pendências e bloqueios:");
@@ -94,6 +111,66 @@ public sealed class BuilderViewModel : ObservableObject
             await LogAsync("dry-run", watch, result.CanProceed ? "success" : "blocked", result.CanProceed ? null : "dryrun.blocked");
         }
         catch (Exception ex) { Status = "Falha na simulação: " + MensagemPt(ex.Message); await LogAsync("dry-run", watch, "failed", ex.GetType().Name); }
+    }
+
+    private async Task ValidateUnattendAsync()
+    {
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        try
+        {
+            if (!File.Exists(AnswerFilePath)) throw new FileNotFoundException("O XML de instalação autônoma não foi encontrado.");
+            var result = _unattend.Validate(await File.ReadAllTextAsync(AnswerFilePath));
+            Report = string.Join(Environment.NewLine, result.Errors.Count == 0 ? ["O XML passou pela validação estrutural e pela lista segura de configurações.", result.Scope] : result.Errors);
+            Status = result.IsValid ? "XML de instalação autônoma válido dentro do escopo verificado." : "O XML contém configurações inválidas ou fora da lista permitida.";
+            await LogAsync("unattend-validate", watch, result.IsValid ? "success" : "failed", result.IsValid ? null : "unattend.invalid");
+        }
+        catch (Exception ex) { Status = "Falha na validação do XML: " + MensagemPt(ex.Message); await LogAsync("unattend-validate", watch, "failed", ex.GetType().Name); }
+    }
+
+    private async Task ApplyUnattendAsync()
+    {
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        try
+        {
+            if (string.IsNullOrWhiteSpace(MediaDirectory)) throw new DirectoryNotFoundException("Selecione a pasta de mídia preparada.");
+            var result = await _unattendMedia.ApplyAsync(MediaDirectory, AnswerFilePath);
+            Report = $"Arquivo de resposta copiado para a raiz da mídia preparada.\nCaminho: {result.FilePath}\nTamanho: {result.SizeBytes:N0} bytes\nSHA-256: {result.Sha256}\n\nA origem não foi alterada e nenhum arquivo foi sobrescrito.";
+            Status = "Personalização segura aplicada à cópia da mídia: idioma/região, teclado, fuso horário, nome do computador e opções OOBE.";
+            await LogAsync("unattend-apply", watch, "success", null);
+        }
+        catch (Exception ex) { Status = "Falha ao aplicar a instalação autônoma: " + MensagemPt(ex.Message); await LogAsync("unattend-apply", watch, "failed", ex.GetType().Name); }
+    }
+
+    private async Task PrepareMediaAsync()
+    {
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        try
+        {
+            if (string.IsNullOrWhiteSpace(IsoPath)) throw new FileNotFoundException("Selecione uma ISO original primeiro.");
+            Status = "Montando a ISO original somente para leitura e copiando os arquivos para uma área isolada…";
+            var prepared = await _isoWorkspace.CreateFromIsoAsync(IsoPath);
+            MediaDirectory = prepared.MediaRoot;
+            Report = $"Cópia de trabalho criada em: {prepared.MediaRoot}\nISO original: {prepared.Manifest.SourceIso}\nSHA-256 da origem: {prepared.Manifest.SourceSha256}\n\nA ISO original não foi modificada. A pasta copiada pode receber personalizações e uma ISO de saída futura.";
+            Status = "Cópia isolada da mídia preparada. A ISO original foi desmontada.";
+            await LogAsync("media-prepare", watch, "success", null);
+        }
+        catch (Exception ex) { Status = "Falha ao preparar a cópia da mídia: " + MensagemPt(ex.Message); await LogAsync("media-prepare", watch, "failed", ex.GetType().Name); }
+    }
+
+    private async Task BuildIsoAsync()
+    {
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        try
+        {
+            if (string.IsNullOrWhiteSpace(MediaDirectory)) throw new DirectoryNotFoundException("Prepare uma cópia isolada da mídia primeiro.");
+            if (string.IsNullOrWhiteSpace(OutputPath)) throw new FileNotFoundException("Escolha um novo destino para a ISO.");
+            Status = "Gerando a ISO temporária com os arquivos de boot detectados e validando antes de publicar…";
+            var result = await _isoBuild.BuildAsync(MediaDirectory, OutputPath);
+            Report = $"ISO validada e criada em: {result.OutputPath}\nTamanho: {result.SizeBytes:N0} bytes\nSHA-256: {result.Sha256}\nEdições: {string.Join(", ", result.Editions)}\nBoot BIOS: {(result.HasBiosBoot ? "validado estruturalmente" : "ausente")}\nBoot UEFI: {(result.HasUefiBoot ? "validado estruturalmente" : "ausente")}\n\nA validação estrutural não substitui teste de inicialização em VM.";
+            Status = "A ISO passou pela inspeção final de estrutura e edições; ainda não foi testada em máquina virtual.";
+            await LogAsync("iso-build", watch, "success", null);
+        }
+        catch (Exception ex) { Status = "Falha ao gerar ou validar a ISO: " + MensagemPt(ex.Message); await LogAsync("iso-build", watch, "failed", ex.GetType().Name); }
     }
 
     private static string RiskPt(string risk) => risk.ToUpperInvariant() switch { "SAFE" => "SEGURO", "ADVANCED" => "AVANÇADO", "EXPERIMENTAL" => "EXPERIMENTAL", _ => risk };

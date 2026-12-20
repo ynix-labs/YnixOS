@@ -6,6 +6,6 @@
 - `YnixOS.App`: WPF em pt-BR, com `BuilderViewModel`, comandos assíncronos, barra de título fixa, ajuste inicial ao monitor, maximização sem limites artificiais e cartões responsivos.
 - `YnixOS.Tests`: testes unitários isolados, sem exigir uma ISO real.
 
-DISM e PowerShell usam comandos fixos e argumentos separados. A inspeção de ISO é somente leitura e solicita desmontagem mesmo se uma etapa posterior falhar. Ela ainda não extrai uma área de trabalho nem monta um WIM. O Dry Run é assíncrono na interface para não congelar a janela enquanto calcula o hash de uma ISO grande.
+DISM e PowerShell usam comandos fixos e argumentos separados. A inspeção de ISO é somente leitura e solicita desmontagem mesmo se uma etapa posterior falhar. O serviço de área de trabalho copia o conteúdo para uma pasta gerenciada; operações DISM usam cópia de trabalho, manifesto de recuperação e decisão explícita de confirmar ou descartar. O reconstrutor cria uma ISO temporária e só a publica após inspeção estrutural. A simulação é assíncrona para não congelar a janela enquanto calcula o hash de uma ISO grande.
 
-A futura mutação de imagens deverá usar operações permitidas tipadas, espaço isolado, bloqueio entre processos, cancelamento, timeout, decisão explícita de confirmar/descartar, diagnóstico de limpeza e testes de integração com mídia de laboratório autorizada.
+O próximo ciclo de engenharia deve adicionar operações permitidas tipadas para personalização, catálogo revisado de componentes, validação por edição/build, diagnóstico de limpeza e testes de integração com mídia de laboratório autorizada.

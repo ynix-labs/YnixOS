@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text.Json;
+using Microsoft.Extensions.Logging;
 using YnixOS.Core;
 
 namespace YnixOS.Engine;
@@ -51,31 +52,54 @@ public sealed class StructuredFileLogger
 
 public sealed record ImageEdition(int Index, string Name, string? Description, long? SizeBytes, string? Architecture, string? Edition, string? Version);
 public sealed record DismImageInfo(string Path, string Format, IReadOnlyList<ImageEdition> Editions);
+public interface IDismImageInspector { Task<DismImageInfo> InspectAsync(string imagePath, TimeSpan? timeout = null, CancellationToken cancellationToken = default); }
 
 /// <summary>Read-only DISM inspection of a WIM/ESD. Runs with fixed arguments and a bounded timeout.</summary>
-public sealed class DismImageInspector
+public sealed class DismImageInspector : IDismImageInspector
 {
+    private readonly ILogger<DismImageInspector>? _logger;
+    public DismImageInspector(ILogger<DismImageInspector>? logger = null) => _logger = logger;
+
     public async Task<DismImageInfo> InspectAsync(string imagePath, TimeSpan? timeout = null, CancellationToken cancellationToken = default)
     {
         var full = Path.GetFullPath(imagePath);
         if (!File.Exists(full)) throw new FileNotFoundException("A imagem do Windows não foi encontrada.", full);
         var ext = Path.GetExtension(full);
         if (!ext.Equals(".wim", StringComparison.OrdinalIgnoreCase) && !ext.Equals(".esd", StringComparison.OrdinalIgnoreCase)) throw new ArgumentException("Somente arquivos .wim e .esd podem ser analisados.", nameof(imagePath));
+        _logger?.LogInformation("Consultando os índices de uma imagem {Format}.", ext.TrimStart('.').ToUpperInvariant());
         var dism = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "dism.exe");
         if (!File.Exists(dism)) throw new FileNotFoundException("O DISM não foi encontrado na pasta do sistema do Windows.", dism);
-        using var process = new System.Diagnostics.Process { StartInfo = new System.Diagnostics.ProcessStartInfo(dism) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true } };
-        process.StartInfo.ArgumentList.Add("/English"); process.StartInfo.ArgumentList.Add("/Get-WimInfo"); process.StartInfo.ArgumentList.Add($"/WimFile:{full}");
+        var stdout = await RunDismAsync(dism, ["/English", "/Get-WimInfo", $"/WimFile:{full}"], timeout ?? TimeSpan.FromMinutes(2), cancellationToken);
+        var editions = ParseEnglishOutput(stdout);
+        if (editions.Count == 0) throw new InvalidDataException("O DISM terminou, mas nenhum índice de imagem pôde ser lido da saída.");
+        var detailedEditions = new List<ImageEdition>(editions.Count);
+        foreach (var item in editions)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            try
+            {
+                var detail = await RunDismAsync(dism, ["/English", "/Get-WimInfo", $"/WimFile:{full}", $"/Index:{item.Index}"], timeout ?? TimeSpan.FromMinutes(2), cancellationToken);
+                var data = ParseEnglishOutput(detail).SingleOrDefault();
+                detailedEditions.Add(data is null ? item : item with { Architecture = data.Architecture, Edition = data.Edition, Version = data.Version });
+            }
+            catch (InvalidOperationException) { _logger?.LogWarning("O DISM não retornou os metadados detalhados do índice {Index}.", item.Index); detailedEditions.Add(item); }
+        }
+        _logger?.LogInformation("O DISM encontrou {Count} índice(s) de imagem.", detailedEditions.Count);
+        return new(full, ext.TrimStart('.').ToUpperInvariant(), detailedEditions);
+    }
+
+    private static async Task<string> RunDismAsync(string executable, IReadOnlyList<string> arguments, TimeSpan timeout, CancellationToken cancellationToken)
+    {
+        using var process = new System.Diagnostics.Process { StartInfo = new System.Diagnostics.ProcessStartInfo(executable) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true } };
+        foreach (var argument in arguments) process.StartInfo.ArgumentList.Add(argument);
         if (!process.Start()) throw new InvalidOperationException("Não foi possível iniciar o DISM.");
         var stdoutTask = process.StandardOutput.ReadToEndAsync(cancellationToken); var stderrTask = process.StandardError.ReadToEndAsync(cancellationToken);
-        using var timeoutSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeoutSource.CancelAfter(timeout ?? TimeSpan.FromMinutes(2));
+        using var timeoutSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken); timeoutSource.CancelAfter(timeout);
         try { await process.WaitForExitAsync(timeoutSource.Token); }
         catch (OperationCanceledException) { try { process.Kill(entireProcessTree: true); } catch (InvalidOperationException) { } throw; }
         var stdout = await stdoutTask; var stderr = await stderrTask;
-        if (process.ExitCode != 0) throw new InvalidOperationException($"A análise da imagem pelo DISM falhou (código {process.ExitCode}): {stderr.Trim()} {stdout.Trim()}");
-        var editions = ParseEnglishOutput(stdout);
-        if (editions.Count == 0) throw new InvalidDataException("O DISM terminou, mas nenhum índice de imagem pôde ser lido da saída.");
-        return new(full, ext.TrimStart('.').ToUpperInvariant(), editions);
+        if (process.ExitCode != 0) throw new InvalidOperationException($"A consulta ao DISM falhou (código {process.ExitCode}): {stderr.Trim()} {stdout.Trim()}");
+        return stdout;
     }
 
     public static IReadOnlyList<ImageEdition> ParseEnglishOutput(string output)

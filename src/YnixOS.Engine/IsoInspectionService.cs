@@ -4,12 +4,12 @@ using YnixOS.Core;
 
 namespace YnixOS.Engine;
 
-public sealed record IsoInspectionResult(string SourcePath, long SizeBytes, string Sha256, string InstallImagePath, bool HasBiosBoot, bool HasUefiBoot, DismImageInfo Image);
+public sealed record IsoInspectionResult(string SourcePath, long SizeBytes, string Sha256, string InstallImageRelativePath, bool HasBiosBoot, bool HasUefiBoot, DismImageInfo Image);
 
 /// <summary>Temporarily mounts source ISO for read-only file discovery and always requests dismount.</summary>
 public sealed class IsoInspectionService
 {
-    private const string MountScript = "$ErrorActionPreference='Stop'; $p=$env:YNIX_ISO_PATH; $d=Mount-DiskImage -ImagePath $p -PassThru -ErrorAction Stop; Start-Sleep -Milliseconds 400; $v=Get-DiskImage -ImagePath $p | Get-Volume | Where-Object DriveLetter | Select-Object -First 1 -ExpandProperty DriveLetter; if (-not $v) { throw 'A ISO montada não recebeu uma letra de unidade.' }; [Console]::WriteLine($v)";
+    private const string MountScript = "$ErrorActionPreference='Stop'; $p=$env:YNIX_ISO_PATH; $d=Mount-DiskImage -ImagePath $p -Access ReadOnly -PassThru -ErrorAction Stop; Start-Sleep -Milliseconds 400; $v=Get-DiskImage -ImagePath $p | Get-Volume | Where-Object DriveLetter | Select-Object -First 1 -ExpandProperty DriveLetter; if (-not $v) { throw 'A ISO montada não recebeu uma letra de unidade.' }; [Console]::WriteLine($v)";
     private const string DismountScript = "$ErrorActionPreference='Stop'; $d=Get-DiskImage -ImagePath $env:YNIX_ISO_PATH -ErrorAction SilentlyContinue; if ($d -and $d.Attached) { Dismount-DiskImage -ImagePath $env:YNIX_ISO_PATH -ErrorAction Stop }";
 
     public async Task<IsoInspectionResult> InspectAsync(string isoPath, TimeSpan? timeout = null, CancellationToken cancellationToken = default)
@@ -25,14 +25,17 @@ public sealed class IsoInspectionService
             var root = drive.Trim();
             if (root.Length != 1 || !char.IsAsciiLetter(root[0])) throw new InvalidDataException("O PowerShell não retornou uma letra válida para a imagem montada.");
             var mediaRoot = $"{root}:\\";
-            var sources = Path.Combine(mediaRoot, "sources");
-            var wim = Path.Combine(sources, "install.wim"); var esd = Path.Combine(sources, "install.esd");
-            var image = File.Exists(wim) ? wim : File.Exists(esd) ? esd : null;
-            if (image is null) throw new InvalidDataException("A ISO montada não contém sources\\install.wim nem sources\\install.esd.");
+            var candidates = new[] { "sources", "x64\\sources", "x86\\sources", "arm64\\sources" }
+                .Select(folder => new[] { Path.Combine(mediaRoot, folder, "install.wim"), Path.Combine(mediaRoot, folder, "install.esd") })
+                .SelectMany(paths => paths).FirstOrDefault(File.Exists);
+            var image = candidates;
+            if (image is null) throw new InvalidDataException("A ISO montada não contém install.wim nem install.esd nas pastas de instalação conhecidas.");
             var dismInfo = await new DismImageInspector().InspectAsync(image, timeout, cancellationToken);
-            var bios = File.Exists(Path.Combine(mediaRoot, "boot", "etfsboot.com"));
-            var efi = File.Exists(Path.Combine(mediaRoot, "efi", "microsoft", "boot", "efisys.bin"));
-            return new(full, baseInfo.SizeBytes, baseInfo.Sha256, image, bios, efi, dismInfo);
+            var architectureRoot = Path.GetDirectoryName(Path.GetDirectoryName(image)!)!;
+            var bios = File.Exists(Path.Combine(mediaRoot, "boot", "etfsboot.com")) || File.Exists(Path.Combine(architectureRoot, "boot", "etfsboot.com"));
+            var efi = File.Exists(Path.Combine(mediaRoot, "efi", "microsoft", "boot", "efisys.bin")) || File.Exists(Path.Combine(architectureRoot, "efi", "microsoft", "boot", "efisys.bin"));
+            var relativeImage = Path.GetRelativePath(mediaRoot, image);
+            return new(full, baseInfo.SizeBytes, baseInfo.Sha256, relativeImage, bios, efi, dismInfo);
         }
         finally
         {

@@ -1,0 +1,151 @@
+using System.Diagnostics;
+using System.Security.Cryptography;
+using System.Text.Json;
+using Microsoft.Extensions.Logging;
+using YnixOS.Core;
+
+namespace YnixOS.Engine;
+
+public sealed record IsoWorkspaceManifest(int Version, string SourceIso, string SourceSha256, DateTimeOffset CreatedAtUtc, string State);
+public sealed record IsoWorkspaceResult(string MediaRoot, IsoWorkspaceManifest Manifest);
+
+public interface IIsoMediaProvider
+{
+    Task<string> MountReadOnlyAsync(string isoPath, CancellationToken cancellationToken = default);
+    Task DismountAsync(string isoPath, CancellationToken cancellationToken = default);
+}
+
+public sealed class PowerShellIsoMediaProvider : IIsoMediaProvider
+{
+    private const string MountScript = "$ErrorActionPreference='Stop'; $null=Mount-DiskImage -ImagePath $env:YNIX_ISO_PATH -Access ReadOnly -PassThru -ErrorAction Stop; Start-Sleep -Milliseconds 400; $v=Get-DiskImage -ImagePath $env:YNIX_ISO_PATH | Get-Volume | Where-Object DriveLetter | Select-Object -First 1 -ExpandProperty DriveLetter; if (-not $v) { throw 'A ISO montada não recebeu uma letra de unidade.' }; [Console]::WriteLine($v)";
+    private const string DismountScript = "$ErrorActionPreference='Stop'; $d=Get-DiskImage -ImagePath $env:YNIX_ISO_PATH -ErrorAction SilentlyContinue; if ($d -and $d.Attached) { Dismount-DiskImage -ImagePath $env:YNIX_ISO_PATH -ErrorAction Stop }";
+
+    public async Task<string> MountReadOnlyAsync(string isoPath, CancellationToken cancellationToken = default)
+    {
+        var letter = await RunAsync(MountScript, isoPath, cancellationToken);
+        letter = letter.Trim();
+        if (letter.Length != 1 || !char.IsAsciiLetter(letter[0])) throw new InvalidDataException("O Windows PowerShell não retornou uma unidade válida para a ISO.");
+        return $"{letter}:\\";
+    }
+
+    public async Task DismountAsync(string isoPath, CancellationToken cancellationToken = default) => _ = await RunAsync(DismountScript, isoPath, cancellationToken);
+
+    private static async Task<string> RunAsync(string script, string isoPath, CancellationToken cancellationToken)
+    {
+        var executable = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "WindowsPowerShell", "v1.0", "powershell.exe");
+        if (!File.Exists(executable)) throw new FileNotFoundException("O Windows PowerShell não foi encontrado.", executable);
+        using var process = new Process { StartInfo = new ProcessStartInfo(executable) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true } };
+        foreach (var argument in new[] { "-NoLogo", "-NoProfile", "-NonInteractive", "-Command", script }) process.StartInfo.ArgumentList.Add(argument);
+        process.StartInfo.Environment["YNIX_ISO_PATH"] = isoPath;
+        if (!process.Start()) throw new InvalidOperationException("Não foi possível iniciar o Windows PowerShell.");
+        var stdout = process.StandardOutput.ReadToEndAsync(); var stderr = process.StandardError.ReadToEndAsync();
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken); timeout.CancelAfter(TimeSpan.FromMinutes(2));
+        try { await process.WaitForExitAsync(timeout.Token); }
+        catch (OperationCanceledException) { try { process.Kill(entireProcessTree: true); } catch (InvalidOperationException) { } throw; }
+        var output = await stdout; var error = await stderr;
+        if (process.ExitCode != 0) throw new InvalidOperationException($"A operação de mídia do PowerShell falhou (código {process.ExitCode}): {error.Trim()}");
+        return output.Trim();
+    }
+}
+
+public sealed class IsoWorkspaceService
+{
+    private const string ManifestName = ".ynixos-workspace.json";
+    private readonly IIsoMediaProvider _provider;
+    private readonly string _workspaceRoot;
+    private readonly ILogger<IsoWorkspaceService>? _logger;
+
+    public IsoWorkspaceService(string? workspaceRoot = null, IIsoMediaProvider? provider = null, ILogger<IsoWorkspaceService>? logger = null)
+    {
+        _workspaceRoot = Path.GetFullPath(workspaceRoot ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "YnixOS Builder", "work"));
+        _provider = provider ?? new PowerShellIsoMediaProvider();
+        _logger = logger;
+    }
+
+    public async Task<IsoWorkspaceResult> CreateFromIsoAsync(string isoPath, CancellationToken cancellationToken = default)
+    {
+        _logger?.LogInformation("Preparando uma cópia isolada da mídia de instalação.");
+        var source = Path.GetFullPath(isoPath);
+        var info = await new ImageInspector().InspectAsync(source, cancellationToken);
+        if (info.Issues.Count != 0) throw new InvalidDataException("A origem não passou na verificação ISO 9660: " + string.Join("; ", info.Issues.Select(x => x.Message)));
+        Directory.CreateDirectory(_workspaceRoot);
+        var drive = new DriveInfo(Path.GetPathRoot(_workspaceRoot)!);
+        var required = checked(info.SizeBytes + Math.Max(2L * 1024 * 1024 * 1024, info.SizeBytes / 2));
+        if (drive.AvailableFreeSpace < required) throw new IOException($"Espaço insuficiente para preparar uma cópia isolada. Necessário estimado: {required:N0} bytes; disponível: {drive.AvailableFreeSpace:N0} bytes.");
+
+        var mediaRoot = Path.Combine(_workspaceRoot, "midia-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(mediaRoot);
+        try
+        {
+            var sourceRoot = await _provider.MountReadOnlyAsync(source, cancellationToken);
+            await CopyTreeAsync(sourceRoot, mediaRoot, cancellationToken);
+            var installImage = new[] { "sources", "x64\\sources", "x86\\sources", "arm64\\sources" }.Any(folder =>
+                File.Exists(Path.Combine(mediaRoot, folder, "install.wim")) || File.Exists(Path.Combine(mediaRoot, folder, "install.esd")));
+            if (!installImage) throw new InvalidDataException("A cópia montada não contém install.wim nem install.esd nas pastas de instalação conhecidas.");
+        }
+        catch (Exception operationError)
+        {
+            try { await _provider.DismountAsync(source, CancellationToken.None); }
+            catch (Exception cleanupError) { throw new AggregateException("A cópia falhou e a ISO não pôde ser desmontada; a pasta parcial foi mantida para inspeção.", operationError, cleanupError); }
+            if (Directory.Exists(mediaRoot)) Directory.Delete(mediaRoot, true);
+            throw;
+        }
+        try { await _provider.DismountAsync(source, CancellationToken.None); }
+        catch (Exception cleanupError)
+        {
+            throw new IOException("A cópia foi criada, mas a ISO de origem não pôde ser desmontada. A área de trabalho foi preservada e ainda não pode ser usada.", cleanupError);
+        }
+        var manifest = new IsoWorkspaceManifest(1, source, info.Sha256, DateTimeOffset.UtcNow, "preparada");
+        var marker = Path.Combine(mediaRoot, ManifestName);
+        await using (var stream = new FileStream(marker, FileMode.CreateNew, FileAccess.Write, FileShare.None, 16 * 1024, FileOptions.Asynchronous | FileOptions.WriteThrough))
+        {
+            await JsonSerializer.SerializeAsync(stream, manifest, cancellationToken: cancellationToken);
+            await stream.FlushAsync(cancellationToken);
+            stream.Flush(true);
+        }
+        _logger?.LogInformation("A mídia foi copiada, validada e a origem foi desmontada.");
+        return new(mediaRoot, manifest);
+    }
+
+    public static async Task<IsoWorkspaceManifest> ValidateWorkspaceAsync(string mediaRoot, string? workspaceRoot = null, CancellationToken cancellationToken = default)
+    {
+        var root = Path.GetFullPath(mediaRoot);
+        var allowedRoot = Path.GetFullPath(workspaceRoot ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "YnixOS Builder", "work"));
+        var relative = Path.GetRelativePath(allowedRoot, root);
+        if (relative.StartsWith("..", StringComparison.Ordinal) || Path.IsPathRooted(relative) || relative == ".") throw new UnauthorizedAccessException("A mídia deve estar dentro da pasta de trabalho isolada do YnixOS Builder.");
+        var marker = Path.Combine(root, ManifestName);
+        if (!Directory.Exists(root) || !File.Exists(marker)) throw new InvalidDataException("A pasta não possui um manifesto de cópia de mídia preparado pelo YnixOS Builder.");
+        await using var stream = File.OpenRead(marker);
+        var manifest = await JsonSerializer.DeserializeAsync<IsoWorkspaceManifest>(stream, cancellationToken: cancellationToken);
+        if (manifest is null || manifest.Version != 1 || manifest.State != "preparada" || manifest.SourceSha256.Length != 64) throw new InvalidDataException("O manifesto da cópia de mídia é inválido ou não está no estado preparado.");
+        return manifest;
+    }
+
+    private static async Task CopyTreeAsync(string source, string destination, CancellationToken cancellationToken)
+    {
+        var pending = new Stack<(string Source, string Destination)>(); pending.Push((source, destination));
+        while (pending.TryPop(out var current))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            foreach (var directory in Directory.EnumerateDirectories(current.Source))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var attributes = File.GetAttributes(directory);
+                if ((attributes & FileAttributes.ReparsePoint) != 0) continue;
+                var target = Path.Combine(current.Destination, Path.GetFileName(directory));
+                Directory.CreateDirectory(target); pending.Push((directory, target));
+            }
+            foreach (var file in Directory.EnumerateFiles(current.Source))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var attributes = File.GetAttributes(file);
+                if ((attributes & FileAttributes.ReparsePoint) != 0) continue;
+                var target = Path.Combine(current.Destination, Path.GetFileName(file));
+                await using var input = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read, 1024 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
+                await using var output = new FileStream(target, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1024 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
+                await input.CopyToAsync(output, 1024 * 1024, cancellationToken);
+                output.Flush(true);
+            }
+        }
+    }
+}

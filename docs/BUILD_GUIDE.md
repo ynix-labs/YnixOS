@@ -8,8 +8,10 @@ dotnet build YnixOS.slnx
 dotnet test YnixOS.slnx
 ```
 
-Inicie a interface com `dotnet run --project src/YnixOS.App`; consulte a ajuda da CLI com `dotnet run --project src/YnixOS.CLI -- help`. O WPF usa `net10.0-windows`. Os perfis JSON são copiados para junto do executável.
+Inicie a interface com `dotnet run --project src/YnixOS.App`; consulte a ajuda da CLI com `dotnet run --project src/YnixOS.CLI -- ajuda`. Os comandos da CLI incluem `ferramentas`, `analisar-iso`, `imagem-info`, `perfil validar`, `simular`, `midia preparar`, `midia gerar-iso`, `imagem preparar`, `imagem finalizar`, `autonomo validar/gerar/aplicar` e `logs exportar`.
 
-A análise de ISO precisa do Windows PowerShell e dos cmdlets Storage (`Mount-DiskImage`, `Get-DiskImage`, `Get-Volume`, `Dismount-DiskImage`), além do DISM. É necessário ter uma ISO real para exercitar o fluxo completo. Arquivos WIM/ESD podem ser consultados diretamente com `image-info`, mas o DISM pode exigir terminal elevado.
+`midia preparar <origem.iso>` monta a origem somente para leitura e copia os arquivos para uma pasta isolada gerenciada. `autonomo aplicar <workspace> <resposta.xml>` aceita somente uma cópia gerenciada com manifesto válido. `midia gerar-iso <workspace> <destino.iso>` valida a estrutura, cria o arquivo temporário com BIOS/UEFI e só publica a ISO depois da inspeção. Esse fluxo depende de `oscdimg.exe` do Windows ADK.
 
-A personalização de imagens via DISM ainda não foi implementada. A reconstrução de ISO precisará do Windows ADK Deployment Tools e de `oscdimg.exe`, ausente no ambiente verificado. Uma compilação bem-sucedida não comprova suporte completo.
+O ciclo de imagem exige terminal elevado. `imagem preparar <arquivo.wim|arquivo.esd> <índice> <pasta-de-trabalho>` cria uma cópia de trabalho; para ESD, exporta o índice selecionado para WIM antes da montagem. `imagem finalizar <pasta-de-trabalho> confirmar|descartar` encerra a sessão. Se a CLI fechar inesperadamente, o manifesto da sessão permite recuperar o diretório com o mesmo comando. Nunca aponte a manutenção para a mídia original.
+
+A inspeção de ISO precisa do Windows PowerShell, cmdlets Storage (`Mount-DiskImage`, `Get-DiskImage`, `Get-Volume`, `Dismount-DiskImage`) e DISM. A validação de XML comprova sintaxe e uma lista restrita de configurações; não substitui Windows SIM nem valida compatibilidade com cada versão de destino.

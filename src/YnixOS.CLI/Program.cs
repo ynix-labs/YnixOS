@@ -1,54 +1,91 @@
 using System.Diagnostics;
 using System.IO.Compression;
 using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
 using YnixOS.Engine;
 
+var services = new ServiceCollection();
+services.AddYnixBuilderServices();
+using var serviceProvider = services.BuildServiceProvider();
 var argsList = args.ToList();
 var json = new JsonSerializerOptions { WriteIndented = true };
 var buildId = Guid.NewGuid().ToString("N");
 var logPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "YnixOS Builder", "logs");
-var logger = new StructuredFileLogger(logPath);
+var logger = serviceProvider.GetRequiredService<StructuredFileLogger>();
 var timer = Stopwatch.StartNew();
 var command = argsList.Count == 0 ? "ajuda" : argsList[0].ToLowerInvariant();
 try
 {
     if (argsList.Count == 0 || argsList[0] is "help" or "ajuda" or "--help" or "-h")
     {
-        Console.WriteLine("YnixOS Builder · interface de linha de comando\n  ferramentas\n  analisar-iso <origem.iso> (monta temporariamente somente para leitura)\n  imagem-info <install.wim|install.esd> (consulta índices com DISM)\n  perfil validar <perfil.json>\n  simular <perfil.json> <origem.iso> <destino.iso>\n  autonomo validar <arquivo.xml>\n  autonomo gerar <novo-arquivo.xml> <idioma> <região> <teclado-hex> <fuso-horário> <nome-computador|-> <x64|arm64>\n  logs exportar <novo-arquivo.zip>\n\nOs nomes em inglês (tools, inspect, image-info, profile, dry-run e unattend) continuam aceitos como aliases.");
+        Console.WriteLine("YnixOS Builder · interface de linha de comando\n  ferramentas\n  analisar-iso <origem.iso> (monta temporariamente somente para leitura)\n  imagem-info <install.wim|install.esd> (consulta índices com DISM)\n  perfil validar <perfil.json>\n  simular <perfil.json> <origem.iso> <destino.iso>\n  midia preparar <origem.iso> (cria uma cópia isolada em AppData)\n  midia gerar-iso <pasta-da-mídia-preparada> <novo-destino.iso>\n  imagem preparar <install.wim|install.esd> <índice> <pasta-de-trabalho> (exige terminal elevado)\n  imagem finalizar <pasta-da-sessão> confirmar|descartar (exige terminal elevado)\n  autonomo validar <arquivo.xml>\n  autonomo gerar <novo-arquivo.xml> <idioma> <região> <teclado-hex> <fuso-horário> <nome-computador|-> <x64|arm64>\n  autonomo aplicar <arquivo.xml> <pasta-da-mídia-preparada>\n  logs exportar <novo-arquivo.zip>\n\nOs nomes em inglês (tools, inspect, image-info, profile, dry-run e unattend) continuam aceitos como aliases.");
         return;
     }
     switch (argsList[0].ToLowerInvariant())
     {
         case "ferramentas":
-        case "tools": Console.WriteLine(JsonSerializer.Serialize(ToolDetector.Detect(), json)); break;
+        case "tools": Console.WriteLine(JsonSerializer.Serialize(ToolDetector.Detect().Select(t => new { Nome = t.Name, Disponivel = t.Available, Caminho = t.Path, Requisito = t.Requirement }), json)); break;
         case "analisar-iso" when argsList.Count == 2:
-        case "inspect" when argsList.Count == 2: Console.WriteLine(JsonSerializer.Serialize(await new IsoInspectionService().InspectAsync(argsList[1]), json)); break;
+        case "inspect" when argsList.Count == 2:
+            var inspected = await serviceProvider.GetRequiredService<IsoInspectionService>().InspectAsync(argsList[1]);
+            Console.WriteLine(JsonSerializer.Serialize(new { Origem = inspected.SourcePath, TamanhoBytes = inspected.SizeBytes, Sha256 = inspected.Sha256, CaminhoRelativoDaImagem = inspected.InstallImageRelativePath, InicializacaoBios = inspected.HasBiosBoot, InicializacaoUefi = inspected.HasUefiBoot, Imagem = new { Formato = inspected.Image.Format, Edicoes = inspected.Image.Editions.Select(ed => new { Indice = ed.Index, Nome = ed.Name, Descricao = ed.Description, TamanhoBytes = ed.SizeBytes, Arquitetura = ed.Architecture, Edicao = ed.Edition, Versao = ed.Version }) } }, json));
+            break;
         case "imagem-info" when argsList.Count == 2:
         case "image-info" when argsList.Count == 2:
-            var image = await new DismImageInspector().InspectAsync(argsList[1]);
+            var image = await serviceProvider.GetRequiredService<IDismImageInspector>().InspectAsync(argsList[1]);
             Console.WriteLine(JsonSerializer.Serialize(new { Caminho = image.Path, Formato = image.Format, Edicoes = image.Editions.Select(ed => new { Indice = ed.Index, Nome = ed.Name, Descricao = ed.Description, TamanhoBytes = ed.SizeBytes, Arquitetura = ed.Architecture, Edicao = ed.Edition, Versao = ed.Version }) }, json));
+            break;
+        case "midia" when argsList.Count == 3 && (argsList[1] is "preparar" or "prepare"):
+        case "media" when argsList.Count == 3 && (argsList[1] is "preparar" or "prepare"):
+            var workspace = await serviceProvider.GetRequiredService<IsoWorkspaceService>().CreateFromIsoAsync(argsList[2]);
+            Console.WriteLine(JsonSerializer.Serialize(new { PastaDaMidia = workspace.MediaRoot, Origem = workspace.Manifest.SourceIso, Sha256DaOrigem = workspace.Manifest.SourceSha256 }, json));
+            break;
+        case "midia" when argsList.Count == 4 && (argsList[1] is "gerar-iso" or "build-iso"):
+        case "media" when argsList.Count == 4 && (argsList[1] is "gerar-iso" or "build-iso"):
+            var built = await serviceProvider.GetRequiredService<IsoBuildService>().BuildAsync(argsList[2], argsList[3]);
+            Console.WriteLine(JsonSerializer.Serialize(new { Destino = built.OutputPath, TamanhoBytes = built.SizeBytes, Sha256 = built.Sha256, InicializacaoBios = built.HasBiosBoot, InicializacaoUefi = built.HasUefiBoot, Edicoes = built.Editions }, json));
+            break;
+        case "imagem" when argsList.Count == 5 && (argsList[1] is "preparar" or "prepare"):
+        case "image" when argsList.Count == 5 && (argsList[1] is "preparar" or "prepare"):
+            if (!int.TryParse(argsList[3], out var imageIndex) || imageIndex < 1) throw new ArgumentException("O índice da imagem deve ser um inteiro maior que zero.");
+            var session = await serviceProvider.GetRequiredService<ImageMountService>().PrepareAndMountAsync(argsList[2], imageIndex, argsList[4]);
+            Console.WriteLine(JsonSerializer.Serialize(new { PastaDaSessao = session.JobDirectory, ImagemDeTrabalho = session.WorkingImagePath, PastaMontada = session.MountDirectory, Indice = session.Index, Estado = session.State.ToString() }, json));
+            break;
+        case "imagem" when argsList.Count == 4 && (argsList[1] is "finalizar" or "finish"):
+        case "image" when argsList.Count == 4 && (argsList[1] is "finalizar" or "finish"):
+            var mountService = serviceProvider.GetRequiredService<ImageMountService>();
+            var recovered = await mountService.RecoverAsync(argsList[2]);
+            if (argsList[3] is "confirmar" or "commit") await recovered.ConfirmarAsync();
+            else if (argsList[3] is "descartar" or "discard") await recovered.DescartarAsync();
+            else throw new ArgumentException("Use confirmar ou descartar.");
+            Console.WriteLine($"A imagem foi {(recovered.State == MountedImageState.Confirmada ? "confirmada" : "descartada")} com segurança.");
             break;
         case "perfil" when argsList.Count == 3 && (argsList[1] is "validar" or "validate"):
         case "profile" when argsList.Count == 3 && (argsList[1] is "validar" or "validate"):
-            var loaded = await new ProfileService().LoadAsync(argsList[2]);
-            Console.WriteLine(JsonSerializer.Serialize(new { Perfil = loaded.Profile, Problemas = loaded.Issues }, json));
+            var loaded = await serviceProvider.GetRequiredService<ProfileService>().LoadAsync(argsList[2]);
+            Console.WriteLine(JsonSerializer.Serialize(new { Perfil = loaded.Profile is null ? null : new { Identificador = loaded.Profile.Id, Nome = loaded.Profile.Name, Versao = loaded.Profile.Version, Descricao = loaded.Profile.Description, Risco = loaded.Profile.RiskLevel, Aplicativos = loaded.Profile.Applications, Configuracoes = loaded.Profile.Settings, ComponentesProtegidos = loaded.Profile.ProtectedComponents }, Problemas = loaded.Issues.Select(i => new { Codigo = i.Code, Mensagem = i.Message }) }, json));
             if (loaded.Profile is null || loaded.Issues.Count > 0) Environment.ExitCode = 2;
             break;
         case "simular" when argsList.Count == 4:
         case "dry-run" when argsList.Count == 4:
-            var p = await new ProfileService().LoadAsync(argsList[1]);
+            var p = await serviceProvider.GetRequiredService<ProfileService>().LoadAsync(argsList[1]);
             if (p.Profile is null || p.Issues.Count > 0) { Console.WriteLine(JsonSerializer.Serialize(new { Problemas = p.Issues }, json)); Environment.ExitCode = 2; break; }
-            var report = await new DryRunService().PlanAsync(p.Profile, argsList[2], argsList[3]);
+            var report = await serviceProvider.GetRequiredService<DryRunService>().PlanAsync(p.Profile, argsList[2], argsList[3]);
             Console.WriteLine(JsonSerializer.Serialize(new { Perfil = report.ProfileId, CriadoEmUtc = report.CreatedAt, PodeProsseguir = report.CanProceed, Operacoes = report.Operations.Select(op => new { op.Id, Descricao = op.Description, Risco = op.Risk, Destrutiva = op.Destructive }), Bloqueios = report.Issues }, json));
             if (!report.CanProceed) Environment.ExitCode = 2;
             break;
         case "autonomo" when argsList.Count == 3 && (argsList[1] is "validar" or "validate"):
         case "unattend" when argsList.Count == 3 && (argsList[1] is "validar" or "validate"):
-            var xml = await File.ReadAllTextAsync(argsList[2]); var validation = new UnattendService().Validate(xml); Console.WriteLine(JsonSerializer.Serialize(new { Valido = validation.IsValid, Problemas = validation.Errors, EscopoVerificado = validation.Scope }, json)); if (!validation.IsValid) Environment.ExitCode = 2; break;
+            var xml = await File.ReadAllTextAsync(argsList[2]); var validation = serviceProvider.GetRequiredService<UnattendService>().Validate(xml); Console.WriteLine(JsonSerializer.Serialize(new { Valido = validation.IsValid, Problemas = validation.Errors, EscopoVerificado = validation.Scope }, json)); if (!validation.IsValid) Environment.ExitCode = 2; break;
+        case "autonomo" when argsList.Count == 4 && (argsList[1] is "aplicar" or "apply"):
+        case "unattend" when argsList.Count == 4 && (argsList[1] is "aplicar" or "apply"):
+            var placed = await serviceProvider.GetRequiredService<UnattendMediaService>().ApplyAsync(argsList[3], argsList[2]);
+            Console.WriteLine(JsonSerializer.Serialize(new { Caminho = placed.FilePath, TamanhoBytes = placed.SizeBytes, Sha256 = placed.Sha256 }, json));
+            break;
         case "autonomo" when argsList.Count == 9 && (argsList[1] is "gerar" or "generate"):
         case "unattend" when argsList.Count == 9 && (argsList[1] is "gerar" or "generate"):
             var options = new UnattendOptions(argsList[3], argsList[4], argsList[5], argsList[6], argsList[7] == "-" ? null : argsList[7], argsList[8]);
-            var generated = new UnattendService().Generate(options); var output = Path.GetFullPath(argsList[2]); await using (var file = new FileStream(output, FileMode.CreateNew, FileAccess.Write, FileShare.None)) await file.WriteAsync(System.Text.Encoding.UTF8.GetBytes(generated)); Console.WriteLine($"Arquivo de instalação autônoma criado: {output}"); break;
+            var generated = serviceProvider.GetRequiredService<UnattendService>().Generate(options); var output = Path.GetFullPath(argsList[2]); await using (var file = new FileStream(output, FileMode.CreateNew, FileAccess.Write, FileShare.None)) await file.WriteAsync(System.Text.Encoding.UTF8.GetBytes(generated)); Console.WriteLine($"Arquivo de instalação autônoma criado: {output}"); break;
         case "logs" when argsList.Count == 3 && (argsList[1] is "exportar" or "export"):
             var archivePath = Path.GetFullPath(argsList[2]); if (File.Exists(archivePath)) throw new IOException("O arquivo de destino do pacote de logs já existe.");
             using (var archive = ZipFile.Open(archivePath, ZipArchiveMode.Create)) foreach (var log in Directory.EnumerateFiles(logPath, "operations*.jsonl")) archive.CreateEntryFromFile(log, Path.GetFileName(log), CompressionLevel.Optimal);

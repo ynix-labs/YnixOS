@@ -5,9 +5,10 @@ using System.Windows.Input;
 namespace YnixOS.App;
 public partial class MainWindow : Window
 {
-    private readonly BuilderViewModel _viewModel = new();
-    public MainWindow()
+    private readonly BuilderViewModel _viewModel;
+    public MainWindow(BuilderViewModel viewModel)
     {
+        _viewModel = viewModel;
         InitializeComponent();
         DataContext = _viewModel;
         Loaded += async (_, _) => { AjustarJanelaÀÁreaDeTrabalho(); AtualizarColunas(); await _viewModel.LoadProfilesAsync(); };
@@ -27,6 +28,8 @@ public partial class MainWindow : Window
     }
     private void ChooseIso_Click(object sender, RoutedEventArgs e) { var dialog = new OpenFileDialog { Title = "Selecione a ISO original do Windows", Filter = "Imagens ISO (*.iso)|*.iso|Todos os arquivos (*.*)|*.*", CheckFileExists = true, Multiselect = false }; if (dialog.ShowDialog(this) == true) _viewModel.IsoPath = dialog.FileName; }
     private void ChooseOutput_Click(object sender, RoutedEventArgs e) { var dialog = new SaveFileDialog { Title = "Escolha um novo destino para a ISO", Filter = "Imagem ISO (*.iso)|*.iso", AddExtension = true, DefaultExt = ".iso", OverwritePrompt = false, CheckPathExists = true }; if (dialog.ShowDialog(this) == true) _viewModel.OutputPath = dialog.FileName; }
+    private void ChooseAnswerFile_Click(object sender, RoutedEventArgs e) { var dialog = new OpenFileDialog { Title = "Selecione um XML de instalação autônoma", Filter = "Arquivos XML (*.xml)|*.xml|Todos os arquivos (*.*)|*.*", CheckFileExists = true, Multiselect = false }; if (dialog.ShowDialog(this) == true) _viewModel.AnswerFilePath = dialog.FileName; }
+    private void ChooseMediaDirectory_Click(object sender, RoutedEventArgs e) { var dialog = new OpenFolderDialog { Title = "Selecione a raiz da cópia preparada da mídia", Multiselect = false }; if (dialog.ShowDialog(this) == true) _viewModel.MediaDirectory = dialog.FolderName; }
     private void Minimize_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
     private void Maximize_Click(object sender, RoutedEventArgs e) => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
     private void Close_Click(object sender, RoutedEventArgs e) => Close();

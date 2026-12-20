@@ -24,13 +24,195 @@ public class DismOutputTests
 public class UnattendTests
 {
     private static readonly UnattendOptions Valid = new("en-US", "en-US", "0409:00000409", "Pacific Standard Time", "YNIX-LAB", "x64");
+    private sealed class MediaProvider(string root) : IIsoMediaProvider
+    {
+        public bool Desmontada { get; private set; }
+        public Task<string> MountReadOnlyAsync(string isoPath, CancellationToken cancellationToken = default) => Task.FromResult(root);
+        public Task DismountAsync(string isoPath, CancellationToken cancellationToken = default) { Desmontada = true; return Task.CompletedTask; }
+    }
     [Fact] public void GeneratesStructurallyValidPasswordFreeAnswerFile() { var service = new UnattendService(); var xml = service.Generate(Valid); var result = service.Validate(xml); Assert.True(result.IsValid); Assert.DoesNotContain("Password", xml, StringComparison.OrdinalIgnoreCase); Assert.Contains("YNIX-LAB", xml); }
     [Fact] public void RejectsInvalidLocaleTimezoneAndName() { var service = new UnattendService(); Assert.Throws<ArgumentException>(() => service.Generate(Valid with { UiLanguage = "not-a-locale", ComputerName = "bad name" })); }
     [Fact] public void RejectsCredentialElementsAndExternalEntities() { var service = new UnattendService(); var unsafeXml = """<!DOCTYPE x [<!ENTITY e SYSTEM "file:///C:/Windows/win.ini">]><unattend xmlns="urn:schemas-microsoft-com:unattend"><Password>&e;</Password></unattend>"""; Assert.False(service.Validate(unsafeXml).IsValid); }
+    [Fact] public void RejectsUnsupportedCommandsFromExternalAnswerFile() { var service = new UnattendService(); var xml = service.Generate(Valid).Replace("<TimeZone>Pacific Standard Time</TimeZone>", "<TimeZone>Pacific Standard Time</TimeZone><RunSynchronousCommand><Path>cmd.exe</Path></RunSynchronousCommand>"); var result = service.Validate(xml); Assert.False(result.IsValid); Assert.Contains(result.Errors, x => x.Contains("fora da etapa", StringComparison.OrdinalIgnoreCase) || x.Contains("não corresponde", StringComparison.OrdinalIgnoreCase)); }
+    [Fact] public async Task AppliesValidatedAnswerFileToMediaRootWithoutOverwriting()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"ynix-media-{Guid.NewGuid():N}"); Directory.CreateDirectory(root);
+        var answer = Path.Combine(root, "resposta.xml"); var workspaceRoot = Path.Combine(root, "isolado"); var sourceRoot = Path.Combine(root, "fonte"); Directory.CreateDirectory(sourceRoot);
+        var iso = Path.Combine(root, "origem.iso"); var bytes = new byte[32775]; bytes[32768] = 1; System.Text.Encoding.ASCII.GetBytes("CD001").CopyTo(bytes, 32769); bytes[32774] = 1; await File.WriteAllBytesAsync(iso, bytes);
+        await File.WriteAllTextAsync(Path.Combine(sourceRoot, "setup.exe"), "setup"); Directory.CreateDirectory(Path.Combine(sourceRoot, "sources")); await File.WriteAllTextAsync(Path.Combine(sourceRoot, "sources", "install.esd"), "esd"); var provider = new MediaProvider(sourceRoot);
+        try
+        {
+            await File.WriteAllTextAsync(answer, new UnattendService().Generate(Valid));
+            var prepared = await new IsoWorkspaceService(workspaceRoot, provider).CreateFromIsoAsync(iso);
+            Assert.True(provider.Desmontada); Assert.True(File.Exists(Path.Combine(prepared.MediaRoot, "setup.exe")));
+            var service = new UnattendMediaService(workspaceRoot: workspaceRoot); var placed = await service.ApplyAsync(prepared.MediaRoot, answer);
+            Assert.Equal("autounattend.xml", Path.GetFileName(placed.FilePath)); Assert.True(File.Exists(placed.FilePath)); Assert.Equal(64, placed.Sha256.Length);
+            await Assert.ThrowsAsync<IOException>(() => service.ApplyAsync(prepared.MediaRoot, answer));
+        }
+        finally { Directory.Delete(root, true); }
+    }
 }
 public class StructuredLogTests
 {
     [Fact] public async Task WritesStructuredJsonAndRotatesWithinRetention() { var dir = Path.Combine(Path.GetTempPath(), $"ynix-logs-{Guid.NewGuid():N}"); try { var logger = new StructuredFileLogger(dir, 1024, 2); var entry = new OperationLogEntry(DateTimeOffset.UtcNow, "build", "test", "operation", 0, 10, "success", null, []); for (var i = 0; i < 40; i++) await logger.WriteAsync(entry); Assert.True(File.Exists(Path.Combine(dir, "operations.jsonl"))); Assert.True(File.Exists(Path.Combine(dir, "operations.1.jsonl"))); Assert.True(File.Exists(Path.Combine(dir, "operations.2.jsonl"))); Assert.False(File.Exists(Path.Combine(dir, "operations.3.jsonl"))); var first = File.ReadLines(Path.Combine(dir, "operations.jsonl")).First(); Assert.Equal("operation", JsonDocument.Parse(first).RootElement.GetProperty("Operation").GetString()); } finally { if (Directory.Exists(dir)) Directory.Delete(dir, true); } }
+}
+
+public class ImageMountLifecycleTests
+{
+    private sealed class AdminProbe(bool allowed) : IAdministratorProbe { public bool IsAdministrator() => allowed; }
+    private sealed class MetadataInspector : IDismImageInspector
+    {
+        public Task<DismImageInfo> InspectAsync(string imagePath, TimeSpan? timeout = null, CancellationToken cancellationToken = default) =>
+            Task.FromResult(new DismImageInfo(imagePath, Path.GetExtension(imagePath).TrimStart('.').ToUpperInvariant(), [new ImageEdition(1, "Windows 10 Pro", "Windows 10 Pro", 16, null, null, null)]));
+    }
+    private sealed class RecordingRunner : IDismCommandRunner
+    {
+        public List<IReadOnlyList<string>> Calls { get; } = [];
+        public Task<DismCommandResult> RunAsync(IReadOnlyList<string> arguments, IProgress<int>? progress = null, CancellationToken cancellationToken = default)
+        {
+            Calls.Add(arguments.ToArray());
+            if (arguments.Contains("/Get-MountedImageInfo"))
+            {
+                var mount = Calls.Last(c => c.Contains("/Mount-Image"));
+                var mountPath = mount.Single(x => x.StartsWith("/MountDir:", StringComparison.Ordinal))[10..];
+                var imagePath = mount.Single(x => x.StartsWith("/ImageFile:", StringComparison.Ordinal))[11..];
+                return Task.FromResult(new DismCommandResult(0, $"Index : 1\nMount Dir : {mountPath}\nImage File : {imagePath}"));
+            }
+            return Task.FromResult(new DismCommandResult(0, "Concluído."));
+        }
+    }
+
+    [Fact] public async Task MountCopiesOriginalAndDiscardRemovesOnlyWorkingCopy()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"ynix-mount-{Guid.NewGuid():N}"); Directory.CreateDirectory(root);
+        var source = Path.Combine(root, "original.wim"); await File.WriteAllBytesAsync(source, [1, 2, 3, 4]);
+        var runner = new RecordingRunner(); var service = new ImageMountService(runner, new AdminProbe(true), new MetadataInspector());
+        try
+        {
+            var session = await service.PrepareAndMountAsync(source, 1, root);
+            Assert.NotEqual(source, session.WorkingImagePath); Assert.True(File.Exists(session.WorkingImagePath)); Assert.Equal(new byte[] { 1, 2, 3, 4 }, await File.ReadAllBytesAsync(source));
+            Assert.Contains(runner.Calls[0], x => x.StartsWith("/ImageFile:", StringComparison.Ordinal));
+            await session.DescartarAsync();
+            Assert.Equal(MountedImageState.Descartada, session.State); Assert.False(Directory.Exists(session.JobDirectory));
+            Assert.Contains("/Discard", runner.Calls[1]); Assert.True(File.Exists(source));
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
+    [Fact] public async Task CommitKeepsOnlyConfirmedWorkingImage()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"ynix-commit-{Guid.NewGuid():N}"); Directory.CreateDirectory(root);
+        var source = Path.Combine(root, "original.wim"); await File.WriteAllBytesAsync(source, [5, 6, 7]);
+        var runner = new RecordingRunner(); var service = new ImageMountService(runner, new AdminProbe(true), new MetadataInspector());
+        try
+        {
+            var session = await service.PrepareAndMountAsync(source, 1, root);
+            await session.ConfirmarAsync();
+            Assert.Equal(MountedImageState.Confirmada, session.State); Assert.True(File.Exists(session.WorkingImagePath)); Assert.False(Directory.Exists(session.MountDirectory));
+            Assert.Contains("/Commit", runner.Calls[1]); Assert.Contains("/CheckIntegrity", runner.Calls[1]);
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
+    [Fact] public async Task RecoversMountedSessionOnlyAfterDismConfirmsExactPaths()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"ynix-recover-{Guid.NewGuid():N}"); Directory.CreateDirectory(root);
+        var source = Path.Combine(root, "original.wim"); await File.WriteAllBytesAsync(source, [2, 4, 6]);
+        var runner = new RecordingRunner(); var service = new ImageMountService(runner, new AdminProbe(true), new MetadataInspector());
+        try
+        {
+            var original = await service.PrepareAndMountAsync(source, 1, root);
+            var recovered = await new ImageMountService(runner, new AdminProbe(true), new MetadataInspector()).RecoverAsync(original.JobDirectory);
+            Assert.Equal(original.MountDirectory, recovered.MountDirectory); Assert.Equal(MountedImageState.Montada, recovered.State);
+            await recovered.DescartarAsync(); Assert.Equal(MountedImageState.Descartada, recovered.State);
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
+    [Fact] public async Task RejectsNonAdministratorBeforeCreatingWorkspace()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"ynix-reject-{Guid.NewGuid():N}"); Directory.CreateDirectory(root);
+        var esd = Path.Combine(root, "install.esd"); await File.WriteAllBytesAsync(esd, [1]);
+        try
+        {
+            var denied = new ImageMountService(new RecordingRunner(), new AdminProbe(false), new MetadataInspector());
+            await Assert.ThrowsAsync<UnauthorizedAccessException>(() => denied.PrepareAndMountAsync(esd, 1, root));
+            Assert.Single(Directory.EnumerateFiles(root));
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
+    [Fact] public async Task ExportsEsdIndexToTemporaryWimThenMountsOnlyTheCopy()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"ynix-esd-{Guid.NewGuid():N}"); Directory.CreateDirectory(root);
+        var source = Path.Combine(root, "install.esd"); await File.WriteAllBytesAsync(source, [9, 8, 7]);
+        var runner = new RecordingRunner(); var service = new ImageMountService(runner, new AdminProbe(true), new MetadataInspector());
+        try
+        {
+            var session = await service.PrepareAndMountAsync(source, 1, root);
+            Assert.Contains("/Export-Image", runner.Calls[0]); Assert.Contains("/Compress:max", runner.Calls[0]);
+            Assert.Contains("/Mount-Image", runner.Calls[1]); Assert.Contains("/Index:1", runner.Calls[1]);
+            Assert.Equal(new byte[] { 9, 8, 7 }, await File.ReadAllBytesAsync(source));
+            await session.DescartarAsync();
+        }
+        finally { Directory.Delete(root, true); }
+    }
+}
+
+public class IsoBuildTests
+{
+    private sealed class Provider(string sourceRoot) : IIsoMediaProvider
+    {
+        public Task<string> MountReadOnlyAsync(string isoPath, CancellationToken cancellationToken = default) => Task.FromResult(sourceRoot);
+        public Task DismountAsync(string isoPath, CancellationToken cancellationToken = default) => Task.CompletedTask;
+    }
+    private sealed class Inspector : IFinalIsoInspector
+    {
+        public Task<IsoBuildValidationResult> ValidateAsync(string isoPath, CancellationToken cancellationToken = default) => Task.FromResult(new IsoBuildValidationResult(true, new FileInfo(isoPath).Length, new string('A', 64), true, true, ["Windows 10 Pro"]));
+    }
+    private sealed class Runner : IOscdimgRunner
+    {
+        public IReadOnlyList<string>? Arguments { get; private set; }
+        public Task<OscdimgRunResult> RunAsync(string executable, IReadOnlyList<string> arguments, CancellationToken cancellationToken = default)
+        {
+            Arguments = arguments.ToArray(); var destination = arguments[^1]; var bytes = new byte[32775]; bytes[32768] = 1; System.Text.Encoding.ASCII.GetBytes("CD001").CopyTo(bytes, 32769); bytes[32774] = 1; File.WriteAllBytes(destination, bytes);
+            return Task.FromResult(new OscdimgRunResult(0, "Concluído."));
+        }
+    }
+
+    [Fact] public void BuildsArgumentListForDualBootAndUdfWithoutShellStringConcatenation()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"ynix-bootargs-{Guid.NewGuid():N}"); Directory.CreateDirectory(root);
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(root, "boot")); Directory.CreateDirectory(Path.Combine(root, "efi", "microsoft", "boot"));
+            File.WriteAllText(Path.Combine(root, "boot", "etfsboot.com"), "bios"); File.WriteAllText(Path.Combine(root, "efi", "microsoft", "boot", "efisys.bin"), "uefi");
+            var args = IsoBuildService.CreateArguments(root, Path.Combine(root, "saida com espaço.iso"), Path.Combine(root, "ordem.txt"));
+            Assert.Contains("-u2", args); Assert.Contains("-udfver102", args); Assert.Contains(args, x => x.StartsWith("-bootdata:2#p0,e,b", StringComparison.Ordinal) && x.Contains("#pEF,e,b", StringComparison.Ordinal));
+            Assert.Contains(args, x => x.StartsWith("-yo", StringComparison.Ordinal)); Assert.EndsWith("saida com espaço.iso", args[^1], StringComparison.Ordinal);
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
+    [Fact] public async Task BuildsValidatesAndPublishesNewIsoFromManagedWorkspace()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"ynix-build-{Guid.NewGuid():N}"); Directory.CreateDirectory(root);
+        var sourceRoot = Path.Combine(root, "origem-arquivos"); Directory.CreateDirectory(sourceRoot);
+        Directory.CreateDirectory(Path.Combine(sourceRoot, "sources")); Directory.CreateDirectory(Path.Combine(sourceRoot, "boot")); Directory.CreateDirectory(Path.Combine(sourceRoot, "efi", "microsoft", "boot"));
+        await File.WriteAllTextAsync(Path.Combine(sourceRoot, "setup.exe"), "setup"); await File.WriteAllTextAsync(Path.Combine(sourceRoot, "sources", "install.wim"), "wim");
+        await File.WriteAllTextAsync(Path.Combine(sourceRoot, "sources", "boot.wim"), "boot"); await File.WriteAllTextAsync(Path.Combine(sourceRoot, "boot", "etfsboot.com"), "bios"); await File.WriteAllTextAsync(Path.Combine(sourceRoot, "efi", "microsoft", "boot", "efisys.bin"), "uefi");
+        var sourceIso = Path.Combine(root, "origem.iso"); var pvd = new byte[32775]; pvd[32768] = 1; System.Text.Encoding.ASCII.GetBytes("CD001").CopyTo(pvd, 32769); pvd[32774] = 1; await File.WriteAllBytesAsync(sourceIso, pvd);
+        var workspaceRoot = Path.Combine(root, "trabalho"); var media = await new IsoWorkspaceService(workspaceRoot, new Provider(sourceRoot)).CreateFromIsoAsync(sourceIso);
+        var runner = new Runner(); var output = Path.Combine(root, "resultado.iso"); var fakeOscdimg = Path.Combine(root, "oscdimg.exe"); await File.WriteAllTextAsync(fakeOscdimg, "stub");
+        try
+        {
+            var result = await new IsoBuildService(runner, new Inspector(), fakeOscdimg, workspaceRoot).BuildAsync(media.MediaRoot, output);
+            Assert.True(File.Exists(output)); Assert.Equal(new string('A', 64), result.Sha256); Assert.True(result.HasBiosBoot); Assert.True(result.HasUefiBoot);
+            Assert.Contains(runner.Arguments!, x => x.StartsWith("-bootdata:2", StringComparison.Ordinal)); Assert.Empty(Directory.EnumerateFiles(root, "*.temporaria.iso", SearchOption.TopDirectoryOnly));
+            await Assert.ThrowsAsync<IOException>(() => new IsoBuildService(runner, new Inspector(), fakeOscdimg, workspaceRoot).BuildAsync(media.MediaRoot, output));
+        }
+        finally { Directory.Delete(root, true); }
+    }
 }
 
 

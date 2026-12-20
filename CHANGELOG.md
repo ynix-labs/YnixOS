@@ -1,5 +1,12 @@
 # Histórico de alterações
 
+## 0.4.0 — fluxo de mídia e imagem (2026-12-20)
+- Adicionadas cópia isolada de mídia, aplicação segura de XML autônomo e reconstrução BIOS/UEFI com inspeção estrutural antes da publicação.
+- Adicionado ciclo DISM com cópia de trabalho, exportação de ESD para WIM, confirmação/descarte e recuperação registrada.
+- CLI e interface ligadas aos serviços registrados por injeção de dependência; textos de operação mantidos em português do Brasil.
+- Atualizados guia, segurança e estado da sessão para distinguir fluxos implementados de validações ainda não feitas em mídia real.
+- Build sem avisos/erros e 24 testes automatizados aprovados; testes de sistema usam executores simulados. ISO real, `oscdimg` e inicialização em VM continuam pendentes.
+
 ## 0.3.0 — ajustes de interface e idioma (2026-12-20)
 - Interface, mensagens e documentação convertidas para português do Brasil.
 - Removidos limites artificiais de largura/altura que impediam o modo maximizado de ocupar o monitor.

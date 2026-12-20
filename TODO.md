@@ -1,32 +1,31 @@
-# TODO
+# Plano de entrega
 
-## P0 — ciclo de imagem
-- [x] Solução .NET 10 com Core, Engine, CLI, WPF e xUnit.
-- [x] Validação de perfil e bloqueio de alterações sem catálogo.
-- [x] Logs JSONL com rotação e exportação ZIP.
-- [x] Leitor de metadados WIM/ESD via DISM (índice, nome e tamanho; arquitetura/edição/versão detalhadas não aparecem na listagem resumida do DISM).
-- [x] Inspeção de ISO em modo de leitura: setor ISO 9660, SHA-256, descoberta de imagem, consulta DISM e desmontagem solicitada na limpeza.
-- [x] Simulação de prontidão verifica estrutura da ISO, destino e ferramentas.
-- [x] Geração de XML autônomo e validação estrutural/segurança de credenciais.
-- [x] Interface WPF para perfil, ISO, simulação, barra fixa e reorganização responsiva.
-- [x] Build sem avisos/erros e 15 testes unitários aprovados.
-- [ ] Confirmar visualmente a versão atual em 1360×768 e em tela maximizada.
-- [x] Consultar o ESD x64 real do pendrive via DISM elevado, sem modificar a mídia; quatro edições listadas.
-- [ ] Consultar o ESD x86 do pendrive, mediante autorização para abrir UAC.
-- [ ] Testar o fluxo de ISO em mídia real e verificar desmontagem.
-- [ ] Instalar/detectar ADK e validar simulação com mídia real.
+## P0 — ciclo funcional mínimo
+- [x] Solução .NET 10 com Core, Engine, CLI, WPF, injeção de dependência e logs.
+- [x] Validação de perfil e bloqueio de alterações sem catálogo revisado.
+- [x] CLI em PT-BR para ferramentas, inspeção, simulação, mídia, imagem, XML autônomo e logs.
+- [x] Inspeção DISM por índice com arquitetura, edição, versão e tamanho; pendrive x64 real identificou quatro edições em consulta somente leitura.
+- [x] Inspeção ISO em modo de leitura, hash, descoberta de imagem e desmontagem solicitada na limpeza.
+- [x] Dry Run verifica estrutura, caminhos e ferramentas, sem alterar arquivos.
+- [x] XML autônomo restrito validado e aplicado atomicamente a cópia gerenciada de mídia.
+- [x] Preparação de área de trabalho isolada com manifesto e proteção contra links de reanálise.
+- [x] Ciclo DISM de cópia, exportação ESD→WIM, montagem, confirmação/descarte e recuperação de sessão.
+- [x] Reconstrutor de ISO com argumentos BIOS/UEFI, validação estrutural temporária, hash e publicação sem sobrescrita.
+- [x] Interface responsiva em PT-BR; documentação de uso e segurança.
+- [x] Compilação sem avisos/erros e 24 testes automatizados aprovados.
+- [ ] Testar inspeção e preparação com uma ISO real.
+- [ ] Executar montagem/confirmação/descarte usando DISM real numa cópia de laboratório.
+- [ ] Instalar/detectar Windows ADK e reconstruir ISO real com `oscdimg`.
+- [ ] Validar a ISO final e inicialização em VM descartável.
+- [ ] Validar XML com Windows SIM para uma compilação alvo.
 
-## P1 — mecanismo de personalização
-- [ ] Área de trabalho isolada, validação de caminho, bloqueio entre processos e verificação de espaço livre.
-- [ ] Ciclo DISM de montagem/inventário/commit/descarte com cancelamento, recuperação e limpeza.
+## P1 — personalizações
 - [ ] Catálogo revisado de AppX, recursos e capabilities com regras de compatibilidade/proteção.
+- [ ] Aplicar personalizações suportadas à imagem montada e verificar seus efeitos.
 - [ ] Transação de registro offline, backups e reversão.
-- [ ] Validação do XML pelo Windows SIM e pela versão de destino; fluxo de conta local seguro sem senha em texto simples.
-- [ ] Comando oscdimg tipado, reconstrução ISO, integridade de saída e SHA-256.
+- [ ] Matriz Windows por edição/build/arquitetura e documentação de suporte.
 
 ## P2 — produto e distribuição
-- [ ] Concluir MVVM e telas de dashboard, perfis, personalização, ajustes, instalação autônoma, build e validação.
-- [ ] Importar/exportar/editar/duplicar/comparar perfis e manter histórico.
-- [ ] Matriz Windows por edição/build/arquitetura e documentação de ciclo de suporte.
-- [ ] Integração em mídia de laboratório e automação opcional para Hyper-V descartável.
-- [ ] Pacote, assinatura e fluxo de release reproduzível.
+- [ ] Importar, editar, duplicar e comparar perfis; manter histórico.
+- [ ] Telas completas para inventário, personalização e validação final.
+- [ ] Pacote, assinatura e fluxo de lançamento reproduzível.
