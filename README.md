@@ -6,7 +6,7 @@ Ferramenta de engenharia de imagens do Windows, desenvolvida em C#/.NET 10, WPF 
 
 - Interface WPF em português do Brasil, com barra superior fixa para minimizar, maximizar/restaurar e fechar. A janela ajusta seu tamanho inicial à área de trabalho do monitor, sem limitar o modo maximizado; os painéis mudam de coluna conforme a largura e a página rola quando a altura disponível é menor.
 - Carregamento e validação dos perfis JSON iniciais. Remoções de aplicativos e mudanças de registro são bloqueadas até existir catálogo revisado; configurações de idioma, teclado, fuso, nome e arquitetura são suportadas.
-- CLI em PT-BR para detectar ferramentas, validar perfis, simular alterações, analisar imagens WIM/ESD com DISM, preparar cópia de mídia, validar XML autônomo, montar/confirmar/descartar imagens de trabalho e reconstruir ISO.
+- CLI em PT-BR para detectar ferramentas, validar/aplicar perfis, simular alterações, analisar imagens WIM/ESD com DISM, preparar cópia de ISO ou pasta de instalação de pendrive, validar XML autônomo, montar/confirmar/descartar imagens de trabalho e reconstruir ISO.
 - Perfis aplicam idioma, região, teclado, fuso horário, nome do computador e arquitetura por `autounattend.xml` restrito e validado, sem sobrescrever arquivos na cópia gerenciada. Remoção AppX continua bloqueada até existir catálogo compatível por build/edição.
 - Inspeção de ISO 9660 e UDF com SHA-256. A análise monta a origem temporariamente para leitura, encontra `sources\\install.wim`/`install.esd`, consulta índices/edições/arquitetura/versão com DISM, verifica arquivos comuns de boot BIOS/UEFI e solicita desmontagem em `finally`.
 - Logs JSON Lines estruturados, com rotação limitada e exportação ZIP. O mecanismo de montagem protege a origem usando cópia de trabalho; ESD é exportado para WIM antes da montagem e há recuperação de sessão registrada.
@@ -29,6 +29,7 @@ dotnet build YnixOS.slnx
 dotnet test YnixOS.slnx
 dotnet run --project src/YnixOS.CLI -- ferramentas
 dotnet run --project src/YnixOS.CLI -- perfil validar profiles/gaming-lite.json
+dotnet run --project src/YnixOS.CLI -- midia preparar-pasta 'D:\x64'
 dotnet run --project src/YnixOS.CLI -- perfil aplicar profiles/clean-everyday.json <pasta-da-mídia-preparada>
 dotnet run --project src/YnixOS.CLI -- simular profiles/gaming-lite.json origem.iso destino.iso
 dotnet run --project src/YnixOS.CLI -- analisar-iso origem.iso

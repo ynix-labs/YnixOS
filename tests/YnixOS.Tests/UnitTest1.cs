@@ -121,6 +121,41 @@ public class ProfileCustomizationTests
         finally { Directory.Delete(workspace, true); }
     }
 }
+public class UsbFolderWorkspaceTests
+{
+    [Fact] public async Task PreparesUsbInstallationFolderAsVerifiedManagedCopy()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"ynix-usb-folder-{Guid.NewGuid():N}");
+        var source = Path.Combine(root, "pendrive", "x64"); var workspace = Path.Combine(root, "trabalho");
+        Directory.CreateDirectory(Path.Combine(source, "sources")); Directory.CreateDirectory(Path.Combine(source, "boot"));
+        try
+        {
+            await File.WriteAllTextAsync(Path.Combine(source, "setup.exe"), "instalador de teste");
+            await File.WriteAllTextAsync(Path.Combine(source, "sources", "install.esd"), "imagem de teste");
+            await File.WriteAllTextAsync(Path.Combine(source, "boot", "etfsboot.com"), "boot de teste");
+            var result = await new IsoWorkspaceService(workspaceRoot: workspace).CreateFromDirectoryAsync(source);
+            var manifest = await IsoWorkspaceService.ValidateWorkspaceAsync(result.MediaRoot, workspace);
+            Assert.Equal(Path.GetFullPath(source), manifest.SourceIso);
+            Assert.Equal(64, manifest.SourceSha256.Length);
+            Assert.Equal(await File.ReadAllTextAsync(Path.Combine(source, "sources", "install.esd")), await File.ReadAllTextAsync(Path.Combine(result.MediaRoot, "sources", "install.esd")));
+            Assert.True(File.Exists(Path.Combine(source, "setup.exe")));
+            Assert.True(File.Exists(Path.Combine(result.MediaRoot, "boot", "etfsboot.com")));
+        }
+        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+    }
+
+    [Fact] public async Task RejectsIncompleteUsbFolderWithoutLeavingWorkspace()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"ynix-usb-invalid-{Guid.NewGuid():N}"); var source = Path.Combine(root, "pendrive"); var workspace = Path.Combine(root, "trabalho");
+        Directory.CreateDirectory(source); Directory.CreateDirectory(workspace);
+        try
+        {
+            await Assert.ThrowsAsync<InvalidDataException>(() => new IsoWorkspaceService(workspaceRoot: workspace).CreateFromDirectoryAsync(source));
+            Assert.Empty(Directory.EnumerateDirectories(workspace));
+        }
+        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+    }
+}
 public class StructuredLogTests
 {
     [Fact] public async Task WritesStructuredJsonAndRotatesWithinRetention() { var dir = Path.Combine(Path.GetTempPath(), $"ynix-logs-{Guid.NewGuid():N}"); try { var logger = new StructuredFileLogger(dir, 1024, 2); var entry = new OperationLogEntry(DateTimeOffset.UtcNow, "build", "test", "operation", 0, 10, "success", null, []); for (var i = 0; i < 40; i++) await logger.WriteAsync(entry); Assert.True(File.Exists(Path.Combine(dir, "operations.jsonl"))); Assert.True(File.Exists(Path.Combine(dir, "operations.1.jsonl"))); Assert.True(File.Exists(Path.Combine(dir, "operations.2.jsonl"))); Assert.False(File.Exists(Path.Combine(dir, "operations.3.jsonl"))); var first = File.ReadLines(Path.Combine(dir, "operations.jsonl")).First(); Assert.Equal("operation", JsonDocument.Parse(first).RootElement.GetProperty("Operation").GetString()); } finally { if (Directory.Exists(dir)) Directory.Delete(dir, true); } }

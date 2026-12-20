@@ -107,6 +107,91 @@ public sealed class IsoWorkspaceService
         return new(mediaRoot, manifest);
     }
 
+    /// <summary>Copies Windows setup files from a folder such as an x64 directory on a USB drive into managed local media.</summary>
+    public async Task<IsoWorkspaceResult> CreateFromDirectoryAsync(string sourceDirectory, CancellationToken cancellationToken = default)
+    {
+        var source = Path.GetFullPath(sourceDirectory);
+        if (!Directory.Exists(source)) throw new DirectoryNotFoundException("A pasta de mídia de origem não foi encontrada.");
+        if ((File.GetAttributes(source) & FileAttributes.ReparsePoint) != 0) throw new UnauthorizedAccessException("A pasta de origem não pode ser um link simbólico.");
+        EnsureSeparateDirectoryPaths(source, _workspaceRoot);
+        if (new DriveInfo(Path.GetPathRoot(source)!).DriveType == DriveType.Removable && Path.GetPathRoot(source)!.Equals(Path.GetPathRoot(_workspaceRoot), StringComparison.OrdinalIgnoreCase))
+            throw new UnauthorizedAccessException("A cópia de trabalho deve ficar fora da unidade removível de origem.");
+        ValidateInstallationMediaDirectory(source);
+
+        long sourceBytes = 0;
+        foreach (var file in EnumerateRegularFiles(source)) sourceBytes = checked(sourceBytes + new FileInfo(file).Length);
+        Directory.CreateDirectory(_workspaceRoot);
+        var drive = new DriveInfo(Path.GetPathRoot(_workspaceRoot)!);
+        var required = checked(sourceBytes + Math.Max(2L * 1024 * 1024 * 1024, sourceBytes / 2));
+        if (drive.AvailableFreeSpace < required) throw new IOException($"Espaço insuficiente para preparar uma cópia isolada. Necessário estimado: {required:N0} bytes; disponível: {drive.AvailableFreeSpace:N0} bytes.");
+
+        var mediaRoot = Path.Combine(_workspaceRoot, "midia-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(mediaRoot);
+        try
+        {
+            await CopyTreeAsync(source, mediaRoot, cancellationToken);
+            ValidateInstallationMediaDirectory(mediaRoot);
+            var installImage = FindInstallImage(mediaRoot);
+            await using var stream = new FileStream(installImage, FileMode.Open, FileAccess.Read, FileShare.Read, 1024 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
+            var imageSha256 = Convert.ToHexString(await SHA256.HashDataAsync(stream, cancellationToken));
+            var manifest = new IsoWorkspaceManifest(1, source, imageSha256, DateTimeOffset.UtcNow, "preparada");
+            var marker = Path.Combine(mediaRoot, ManifestName);
+            await using (var manifestStream = new FileStream(marker, FileMode.CreateNew, FileAccess.Write, FileShare.None, 16 * 1024, FileOptions.Asynchronous | FileOptions.WriteThrough))
+            {
+                await JsonSerializer.SerializeAsync(manifestStream, manifest, cancellationToken: cancellationToken);
+                await manifestStream.FlushAsync(cancellationToken);
+                manifestStream.Flush(true);
+            }
+            _logger?.LogInformation("A pasta de instalação foi copiada para uma área isolada e validada.");
+            return new(mediaRoot, manifest);
+        }
+        catch
+        {
+            if (Directory.Exists(mediaRoot)) Directory.Delete(mediaRoot, true);
+            throw;
+        }
+    }
+
+    private static string FindInstallImage(string root)
+    {
+        var path = new[] { "sources", "x64\\sources", "x86\\sources", "arm64\\sources" }
+            .SelectMany(folder => new[] { Path.Combine(root, folder, "install.wim"), Path.Combine(root, folder, "install.esd") })
+            .FirstOrDefault(File.Exists);
+        return path ?? throw new InvalidDataException("A mídia preparada não contém install.wim nem install.esd.");
+    }
+
+    private static IEnumerable<string> EnumerateRegularFiles(string root)
+    {
+        var pending = new Stack<string>(); pending.Push(root);
+        while (pending.TryPop(out var current))
+        {
+            foreach (var directory in Directory.EnumerateDirectories(current))
+                if ((File.GetAttributes(directory) & FileAttributes.ReparsePoint) == 0) pending.Push(directory);
+            foreach (var file in Directory.EnumerateFiles(current))
+                if ((File.GetAttributes(file) & FileAttributes.ReparsePoint) == 0) yield return file;
+        }
+    }
+
+    private static void ValidateInstallationMediaDirectory(string root)
+    {
+        var installImage = new[] { "sources", "x64\\sources", "x86\\sources", "arm64\\sources" }
+            .Any(folder => File.Exists(Path.Combine(root, folder, "install.wim")) || File.Exists(Path.Combine(root, folder, "install.esd")));
+        var setup = File.Exists(Path.Combine(root, "setup.exe")) || new[] { "x64", "x86", "arm64" }.Any(arch => File.Exists(Path.Combine(root, arch, "setup.exe")));
+        var boot = File.Exists(Path.Combine(root, "boot\\etfsboot.com")) || File.Exists(Path.Combine(root, "efi\\microsoft\\boot\\efisys.bin")) ||
+            new[] { "x64", "x86", "arm64" }.Any(arch => File.Exists(Path.Combine(root, arch, "boot\\etfsboot.com")) || File.Exists(Path.Combine(root, arch, "efi\\microsoft\\boot\\efisys.bin")));
+        if (!installImage || !setup || !boot) throw new InvalidDataException("A pasta precisa conter install.wim ou install.esd, setup.exe e arquivos de inicialização BIOS/UEFI.");
+    }
+
+    private static void EnsureSeparateDirectoryPaths(string source, string workspace)
+    {
+        static bool Contains(string parent, string child)
+        {
+            var relative = Path.GetRelativePath(parent, child);
+            return relative == "." || (!relative.StartsWith("..", StringComparison.Ordinal) && !Path.IsPathRooted(relative));
+        }
+        if (Contains(source, workspace) || Contains(workspace, source)) throw new UnauthorizedAccessException("A pasta de trabalho e a origem precisam ser separadas; a cópia não pode entrar na origem.");
+    }
+
     public static async Task<IsoWorkspaceManifest> ValidateWorkspaceAsync(string mediaRoot, string? workspaceRoot = null, CancellationToken cancellationToken = default)
     {
         var root = Path.GetFullPath(mediaRoot);

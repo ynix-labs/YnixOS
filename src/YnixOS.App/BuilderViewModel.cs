@@ -24,7 +24,7 @@ public sealed class AsyncCommand(Func<Task> execute) : ICommand
 
 public sealed class BuilderViewModel : ObservableObject
 {
-    private string _isoPath = ""; private string _outputPath = ""; private string _answerFilePath = ""; private string _mediaDirectory = ""; private string _uiLanguage = "pt-BR"; private string _userLocale = "pt-BR"; private string _inputLocale = "0416:00000416"; private string _timeZone = "E. South America Standard Time"; private string _computerName = ""; private string _architecture = "x64"; private string _status = "Pronto. Selecione uma ISO para analisar."; private string _report = "Nenhuma imagem foi analisada ainda."; private CustomizationProfile? _selectedProfile;
+    private string _isoPath = ""; private string _usbSourceDirectory = ""; private string _outputPath = ""; private string _answerFilePath = ""; private string _mediaDirectory = ""; private string _uiLanguage = "pt-BR"; private string _userLocale = "pt-BR"; private string _inputLocale = "0416:00000416"; private string _timeZone = "E. South America Standard Time"; private string _computerName = ""; private string _architecture = "x64"; private string _status = "Pronto. Selecione uma ISO para analisar."; private string _report = "Nenhuma imagem foi analisada ainda."; private CustomizationProfile? _selectedProfile;
     private readonly string _profileDirectory = Path.Combine(AppContext.BaseDirectory, "profiles");
     private readonly StructuredFileLogger _logger;
     private readonly ProfileService _profiles;
@@ -39,10 +39,11 @@ public sealed class BuilderViewModel : ObservableObject
     public BuilderViewModel(StructuredFileLogger logger, ProfileService profiles, IsoInspectionService isoInspection, DryRunService dryRun, UnattendService unattend, UnattendFileService unattendFiles, UnattendMediaService unattendMedia, ProfileCustomizationService profileCustomization, IsoWorkspaceService isoWorkspace, IsoBuildService isoBuild)
     {
         _logger = logger; _profiles = profiles; _isoInspection = isoInspection; _dryRun = dryRun; _unattend = unattend; _unattendFiles = unattendFiles; _unattendMedia = unattendMedia; _profileCustomization = profileCustomization; _isoWorkspace = isoWorkspace; _isoBuild = isoBuild;
-        InspectIsoCommand = new AsyncCommand(InspectIsoAsync); ValidateProfileCommand = new AsyncCommand(ValidateProfileAsync); ApplyProfileCommand = new AsyncCommand(ApplyProfileAsync); DryRunCommand = new AsyncCommand(RunDryRunAsync); GenerateUnattendCommand = new AsyncCommand(GenerateUnattendAsync); ValidateUnattendCommand = new AsyncCommand(ValidateUnattendAsync); ApplyUnattendCommand = new AsyncCommand(ApplyUnattendAsync); PrepareMediaCommand = new AsyncCommand(PrepareMediaAsync); BuildIsoCommand = new AsyncCommand(BuildIsoAsync);
+        InspectIsoCommand = new AsyncCommand(InspectIsoAsync); ValidateProfileCommand = new AsyncCommand(ValidateProfileAsync); ApplyProfileCommand = new AsyncCommand(ApplyProfileAsync); DryRunCommand = new AsyncCommand(RunDryRunAsync); GenerateUnattendCommand = new AsyncCommand(GenerateUnattendAsync); ValidateUnattendCommand = new AsyncCommand(ValidateUnattendAsync); ApplyUnattendCommand = new AsyncCommand(ApplyUnattendAsync); PrepareMediaCommand = new AsyncCommand(PrepareMediaAsync); PrepareUsbMediaCommand = new AsyncCommand(PrepareUsbMediaAsync); BuildIsoCommand = new AsyncCommand(BuildIsoAsync);
     }
     public System.Collections.ObjectModel.ObservableCollection<CustomizationProfile> Profiles { get; } = [];
     public string IsoPath { get => _isoPath; set => Set(ref _isoPath, value); }
+    public string UsbSourceDirectory { get => _usbSourceDirectory; set => Set(ref _usbSourceDirectory, value); }
     public string OutputPath { get => _outputPath; set => Set(ref _outputPath, value); }
     public string AnswerFilePath { get => _answerFilePath; set => Set(ref _answerFilePath, value); }
     public string MediaDirectory { get => _mediaDirectory; set => Set(ref _mediaDirectory, value); }
@@ -65,6 +66,7 @@ public sealed class BuilderViewModel : ObservableObject
     public ICommand ValidateUnattendCommand { get; }
     public ICommand ApplyUnattendCommand { get; }
     public ICommand PrepareMediaCommand { get; }
+    public ICommand PrepareUsbMediaCommand { get; }
     public ICommand BuildIsoCommand { get; }
 
     public async Task LoadProfilesAsync()
@@ -203,6 +205,22 @@ public sealed class BuilderViewModel : ObservableObject
             await LogAsync("media-prepare", watch, "success", null);
         }
         catch (Exception ex) { Status = "Falha ao preparar a cópia da mídia: " + MensagemPt(ex.Message); await LogAsync("media-prepare", watch, "failed", ex.GetType().Name); }
+    }
+
+    private async Task PrepareUsbMediaAsync()
+    {
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        try
+        {
+            if (string.IsNullOrWhiteSpace(UsbSourceDirectory)) throw new DirectoryNotFoundException("Selecione uma pasta de instalação do pendrive, como x64.");
+            Status = "Copiando os arquivos do pendrive para uma pasta local isolada. A origem será somente lida…";
+            var prepared = await _isoWorkspace.CreateFromDirectoryAsync(UsbSourceDirectory);
+            MediaDirectory = prepared.MediaRoot;
+            Report = $"Cópia de instalação preparada: {prepared.MediaRoot}\nOrigem somente leitura: {prepared.Manifest.SourceIso}\nSHA-256 de install.wim/install.esd: {prepared.Manifest.SourceSha256}\n\nA mídia original do pendrive não foi alterada.";
+            Status = "Cópia do pendrive preparada e validada para personalização ou geração de ISO.";
+            await LogAsync("usb-media-prepare", watch, "success", null);
+        }
+        catch (Exception ex) { Status = "Falha ao copiar a mídia do pendrive: " + MensagemPt(ex.Message); await LogAsync("usb-media-prepare", watch, "failed", ex.GetType().Name); }
     }
 
     private async Task BuildIsoAsync()

@@ -18,7 +18,7 @@ try
 {
     if (argsList.Count == 0 || argsList[0] is "help" or "ajuda" or "--help" or "-h")
     {
-        Console.WriteLine("YnixOS Builder · interface de linha de comando\n  ferramentas\n  analisar-iso <origem.iso> (monta temporariamente somente para leitura)\n  validar-iso <arquivo.iso> (confere estrutura, edições e inicialização)\n  imagem-info <install.wim|install.esd> (consulta índices com DISM)\n  perfil validar <perfil.json>\n  perfil aplicar <perfil.json> <pasta-da-mídia-preparada> (gera e valida autounattend.xml com configurações catalogadas)\n  simular <perfil.json> <origem.iso> <destino.iso>\n  midia preparar <origem.iso> (cria uma cópia isolada nos dados locais do usuário)\n  midia gerar-iso <pasta-da-mídia-preparada> <novo-destino.iso>\n  imagem preparar <install.wim|install.esd> <índice> <pasta-de-trabalho> (exige terminal elevado)\n  imagem finalizar <pasta-da-sessão> confirmar|descartar (exige terminal elevado)\n  autonomo validar <arquivo.xml>\n  autonomo gerar <novo-arquivo.xml> <idioma> <região> <teclado-hex> <fuso-horário> <nome-computador|-> <x64|arm64>\n  autonomo aplicar <arquivo.xml> <pasta-da-mídia-preparada>\n  logs exportar <novo-arquivo.zip>\n\nOs nomes em inglês continuam aceitos como aliases por compatibilidade.");
+        Console.WriteLine("YnixOS Builder · interface de linha de comando\n  ferramentas\n  analisar-iso <origem.iso> (monta temporariamente somente para leitura)\n  validar-iso <arquivo.iso> (confere estrutura, edições e inicialização)\n  imagem-info <install.wim|install.esd> (consulta índices com DISM)\n  perfil validar <perfil.json>\n  perfil aplicar <perfil.json> <pasta-da-mídia-preparada> (gera e valida autounattend.xml com configurações catalogadas)\n  simular <perfil.json> <origem.iso> <destino.iso>\n  midia preparar <origem.iso> (copia mídia ISO isoladamente)\n  midia preparar-pasta <pasta-da-mídia> (copia arquivos de instalação, por exemplo do pendrive)\n  midia gerar-iso <pasta-da-mídia-preparada> <novo-destino.iso>\n  imagem preparar <install.wim|install.esd> <índice> <pasta-de-trabalho> (exige terminal elevado)\n  imagem finalizar <pasta-da-sessão> confirmar|descartar (exige terminal elevado)\n  autonomo validar <arquivo.xml>\n  autonomo gerar <novo-arquivo.xml> <idioma> <região> <teclado-hex> <fuso-horário> <nome-computador|-> <x64|arm64>\n  autonomo aplicar <arquivo.xml> <pasta-da-mídia-preparada>\n  logs exportar <novo-arquivo.zip>\n\nOs nomes em inglês continuam aceitos como aliases por compatibilidade.");
         return;
     }
     switch (argsList[0].ToLowerInvariant())
@@ -44,6 +44,11 @@ try
         case "media" when argsList.Count == 3 && (argsList[1] is "preparar" or "prepare"):
             var workspace = await serviceProvider.GetRequiredService<IsoWorkspaceService>().CreateFromIsoAsync(argsList[2]);
             Console.WriteLine(JsonSerializer.Serialize(new { PastaDaMidia = workspace.MediaRoot, Origem = workspace.Manifest.SourceIso, Sha256DaOrigem = workspace.Manifest.SourceSha256 }, json));
+            break;
+        case "midia" when argsList.Count == 3 && argsList[1] == "preparar-pasta":
+        case "media" when argsList.Count == 3 && argsList[1] == "prepare-folder":
+            var folderWorkspace = await serviceProvider.GetRequiredService<IsoWorkspaceService>().CreateFromDirectoryAsync(argsList[2]);
+            Console.WriteLine(JsonSerializer.Serialize(new { PastaDaMidia = folderWorkspace.MediaRoot, Origem = folderWorkspace.Manifest.SourceIso, Sha256DaImagemDeInstalacao = folderWorkspace.Manifest.SourceSha256 }, json));
             break;
         case "midia" when argsList.Count == 4 && (argsList[1] is "gerar-iso" or "build-iso"):
         case "media" when argsList.Count == 4 && (argsList[1] is "gerar-iso" or "build-iso"):

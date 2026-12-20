@@ -2,7 +2,7 @@
   "id": "clean-everyday",
   "name": "Uso Diário Limpo",
   "version": 1,
-  "description": "Uma experiência completa de uso diário. Nenhuma remoção é selecionada até que exista um catálogo validado.",
+  "description": "Perfil seguro para uso diário. Não remove aplicativos.",
   "riskLevel": "SEGURO",
   "applications": [],
   "settings": [],
