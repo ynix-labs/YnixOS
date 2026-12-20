@@ -155,6 +155,21 @@ public class UsbFolderWorkspaceTests
         }
         finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
     }
+
+    [Fact] public async Task RejectsWorkspaceNestedInsideUsbSourceBeforeCopying()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"ynix-usb-nested-{Guid.NewGuid():N}"); var source = Path.Combine(root, "pendrive"); var workspace = Path.Combine(source, "trabalho");
+        Directory.CreateDirectory(Path.Combine(source, "sources")); Directory.CreateDirectory(Path.Combine(source, "boot"));
+        try
+        {
+            await File.WriteAllTextAsync(Path.Combine(source, "setup.exe"), "instalador");
+            await File.WriteAllTextAsync(Path.Combine(source, "sources", "install.esd"), "imagem");
+            await File.WriteAllTextAsync(Path.Combine(source, "boot", "etfsboot.com"), "boot");
+            await Assert.ThrowsAsync<UnauthorizedAccessException>(() => new IsoWorkspaceService(workspaceRoot: workspace).CreateFromDirectoryAsync(source));
+            Assert.False(Directory.Exists(workspace));
+        }
+        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+    }
 }
 public class StructuredLogTests
 {
