@@ -184,6 +184,7 @@ public sealed class BuilderViewModel : ObservableObject
         "Output directory does not exist." => "A pasta de saída não existe.",
         _ when message.Contains("Required tool oscdimg is unavailable", StringComparison.Ordinal) => "A ferramenta oscdimg do Windows ADK não está disponível. A geração da ISO está bloqueada.",
         _ when message.Contains("Required tool DISM is unavailable", StringComparison.Ordinal) => "O DISM do Windows não está disponível.",
+        _ when message.Contains("740", StringComparison.Ordinal) => "O DISM precisa de permissões de administrador para esta operação. Feche o aplicativo e abra-o como administrador; a imagem de origem não foi alterada.",
         _ => message
     };
 

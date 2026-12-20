@@ -6,5 +6,5 @@
   "riskLevel": "SEGURO",
   "applications": [],
   "settings": [],
-  "protectedComponents": ["Windows Defender", "Windows Update", "Windows Installer", "Microsoft Store", "Network Components", "Boot Components", "Servicing Stack", "Windows Shell"]
+  "protectedComponents": ["Microsoft Defender", "Windows Update", "Instalador do Windows", "Microsoft Store", "Componentes de rede", "Componentes de inicialização", "Pilha de manutenção do Windows", "Interface do Windows"]
 }
