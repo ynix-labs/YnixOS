@@ -1,9 +1,18 @@
-# Changelog
+# Histórico de alterações
 
-## 0.1.0-foundation (2026-12-20)
-- Created .NET 10 solution with Core, Engine, CLI, WPF and xUnit projects.
-- Added safe profile validation, non-destructive dry-run planning, tool detection and ISO structural sampling with SHA-256.
-- Added initial profiles, WPF status shell and project safety/build documentation.
-- Verified build: 0 warnings, 0 errors; 5 unit tests passed.
-- Published public GitHub repository under Ynix Labs.
-- ISO image servicing, customization, ISO reconstruction and VM tests remain pending.
+## 0.3.0 — ajustes de interface e idioma (2026-12-20)
+- Interface, mensagens e documentação convertidas para português do Brasil.
+- Removidos limites artificiais de largura/altura que impediam o modo maximizado de ocupar o monitor.
+- Reorganizados cartões e campos para telas 1360×768, com uma ou duas colunas responsivas e rolagem vertical quando necessária.
+- Ajustado contraste de campos e opções de perfis.
+- Comandos, exemplos e resultados da CLI agora usam português; aliases em inglês continuam disponíveis para compatibilidade.
+- Corrigido o parse dos tamanhos de imagem quando o DISM usa pontos como separadores de milhar.
+- Build concluído sem avisos/erros; 15 testes passaram. Consulta elevada somente leitura ao ESD x64 do pendrive `D:\` encontrou Home, Home Single Language, Education e Pro.
+
+## 0.2.0 — base de engenharia (2026-12-20)
+- Adicionados logs JSONL estruturados, rotação limitada e exportação ZIP.
+- Adicionada leitura de metadados WIM/ESD por DISM.
+- Adicionada inspeção de ISO em modo de leitura com montagem temporária.
+- Adicionada geração e validação estrutural/segura de XML autônomo.
+- Adicionada interface WPF funcional para perfil, ISO e simulação.
+- Imagem real, personalização, reconstrução de ISO e testes em VM continuam pendentes.

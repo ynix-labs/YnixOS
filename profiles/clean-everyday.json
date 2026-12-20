@@ -1,8 +1,8 @@
 {
   "id": "clean-everyday",
-  "name": "Clean Everyday",
+  "name": "Uso Diário Limpo",
   "version": 1,
-  "description": "A complete everyday Windows experience. No removals selected until a supported catalog is implemented.",
+  "description": "Uma experiência completa de uso diário. Nenhuma remoção é selecionada até que exista um catálogo validado.",
   "riskLevel": "SAFE",
   "applications": [],
   "settings": [],

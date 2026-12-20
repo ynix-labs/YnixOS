@@ -1,24 +1,32 @@
 # TODO
 
-## P0 — next
-- [x] Create .NET 10 solution and project boundaries.
-- [x] Add baseline profile validation, dry-run planner, tool detection and docs.
-- [x] Build succeeds with .NET SDK 10.0.404 (0 warnings, 0 errors).
-- [x] Run baseline xUnit suite (5 passed).
-- [x] Publish public repository under Ynix Labs (`ynix-labs/YnixOS`).
-- [ ] Add structured rotating logs and CLI exit-code coverage.
-- [ ] Replace ISO byte sampling with safe mount/extract and authoritative DISM `/Get-WimInfo` inspection.
+## P0 — ciclo de imagem
+- [x] Solução .NET 10 com Core, Engine, CLI, WPF e xUnit.
+- [x] Validação de perfil e bloqueio de alterações sem catálogo.
+- [x] Logs JSONL com rotação e exportação ZIP.
+- [x] Leitor de metadados WIM/ESD via DISM (índice, nome e tamanho; arquitetura/edição/versão detalhadas não aparecem na listagem resumida do DISM).
+- [x] Inspeção de ISO em modo de leitura: setor ISO 9660, SHA-256, descoberta de imagem, consulta DISM e desmontagem solicitada na limpeza.
+- [x] Simulação de prontidão verifica estrutura da ISO, destino e ferramentas.
+- [x] Geração de XML autônomo e validação estrutural/segurança de credenciais.
+- [x] Interface WPF para perfil, ISO, simulação, barra fixa e reorganização responsiva.
+- [x] Build sem avisos/erros e 15 testes unitários aprovados.
+- [ ] Confirmar visualmente a versão atual em 1360×768 e em tela maximizada.
+- [x] Consultar o ESD x64 real do pendrive via DISM elevado, sem modificar a mídia; quatro edições listadas.
+- [ ] Consultar o ESD x86 do pendrive, mediante autorização para abrir UAC.
+- [ ] Testar o fluxo de ISO em mídia real e verificar desmontagem.
+- [ ] Instalar/detectar ADK e validar simulação com mídia real.
 
-## P1 — image engine
-- [ ] Isolated workspace/path policy and concurrency lock.
-- [ ] Safe extract, DISM mount/inventory/commit/discard lifecycle with cancellation and cleanup.
-- [ ] Allowlisted AppX/capability catalog and compatibility checks.
-- [ ] Offline registry transaction/rollback.
-- [ ] Unattend model, XML validation and review.
-- [ ] ADK detection, oscdimg argument construction, rebuild and SHA-256 validation.
+## P1 — mecanismo de personalização
+- [ ] Área de trabalho isolada, validação de caminho, bloqueio entre processos e verificação de espaço livre.
+- [ ] Ciclo DISM de montagem/inventário/commit/descarte com cancelamento, recuperação e limpeza.
+- [ ] Catálogo revisado de AppX, recursos e capabilities com regras de compatibilidade/proteção.
+- [ ] Transação de registro offline, backups e reversão.
+- [ ] Validação do XML pelo Windows SIM e pela versão de destino; fluxo de conta local seguro sem senha em texto simples.
+- [ ] Comando oscdimg tipado, reconstrução ISO, integridade de saída e SHA-256.
 
-## P2 — product quality
-- [ ] Complete MVVM dashboard, source, profiles, customization, tweaks, unattend, build and validation screens.
-- [ ] Integration tests on lab media; optional disposable Hyper-V automation.
-- [ ] Windows edition/build/architecture compatibility matrix and support lifecycle documentation.
-- [ ] Packaging, signing/release workflow and reproducible distribution.
+## P2 — produto e distribuição
+- [ ] Concluir MVVM e telas de dashboard, perfis, personalização, ajustes, instalação autônoma, build e validação.
+- [ ] Importar/exportar/editar/duplicar/comparar perfis e manter histórico.
+- [ ] Matriz Windows por edição/build/arquitetura e documentação de ciclo de suporte.
+- [ ] Integração em mídia de laboratório e automação opcional para Hyper-V descartável.
+- [ ] Pacote, assinatura e fluxo de release reproduzível.

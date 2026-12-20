@@ -1,7 +1,10 @@
-# Troubleshooting
+# Solução de problemas
 
-- Restore/build errors: verify `dotnet --info` and restore NuGet connectivity.
-- `oscdimg` unavailable: install the matching Windows ADK Deployment Tools or define `OSCDIMG` to the executable path. ISO creation is not implemented yet.
-- ISO inspection errors: confirm the file exists and is readable. Structural sampling is not full ISO validation.
-- Profile rejected: inspect JSON syntax, risk level, ID and protected component entries.
-- WPF launch: run on Windows with the .NET 10 Windows Desktop runtime.
+- **Compilação:** confira o SDK com `dotnet --info` e restaure com `dotnet restore YnixOS.slnx`.
+- **Janela e resolução:** a barra superior fica fixa; a janela ajusta o tamanho inicial à área útil do monitor. Maximizar usa toda a área de trabalho. Os cartões trocam de coluna conforme a largura e a rolagem vertical aparece quando falta altura.
+- **`oscdimg` ausente:** instale Windows ADK Deployment Tools ou defina `OSCDIMG` com o caminho para `oscdimg.exe`. A reconstrução da ISO ainda não está implementada.
+- **Falha ao montar ISO:** os cmdlets Storage do Windows PowerShell precisam estar disponíveis e a conta deve poder montar mídia. Se a desmontagem falhar, use o Explorador de Arquivos ou `Dismount-DiskImage` no caminho da origem.
+- **Falha de metadados WIM/ESD:** confira se o arquivo é uma imagem válida e se o DISM está disponível. O DISM retornou erro 740 ao consultar o pendrive atual sem elevação.
+- **Compatibilidade de XML:** a validação estrutural não garante que o Windows Setup aceitará o arquivo. Windows SIM e validação por compilação ainda estão pendentes.
+- **Perfil bloqueado:** entradas de aplicativos/configurações são recusadas porque os catálogos e operações não existem ainda.
+- **Logs:** gravados em `%LOCALAPPDATA%\YnixOS Builder\logs`. Use `logs export <novo-arquivo.zip>` para exportar os arquivos retidos.

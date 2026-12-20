@@ -1,3 +1,5 @@
-# Installation
+# Instalação
 
-Requirements and local build instructions are in README.md and docs/BUILD_GUIDE.md. This is an early foundation, not an installable release.
+Esta é uma compilação a partir do código-fonte, não um pacote de distribuição. Instale o SDK .NET 10 no Windows, clone o repositório da Ynix Labs e siga o [guia de compilação](BUILD_GUIDE.md). A interface desktop é exclusiva do Windows e copia os perfis para a pasta de saída.
+
+A análise de ISO precisa dos cmdlets Storage do Windows PowerShell e do DISM. A reconstrução futura da ISO requer `oscdimg` do Windows ADK, mas esse recurso ainda não foi implementado.

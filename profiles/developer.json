@@ -1,8 +1,8 @@
 {
   "id": "developer",
-  "name": "Developer",
+  "name": "Desenvolvedor",
   "version": 1,
-  "description": "Preserves development and virtualization capabilities. No changes selected by default.",
+  "description": "Preserva ferramentas de desenvolvimento e virtualização. Nenhuma alteração é selecionada por padrão.",
   "riskLevel": "SAFE",
   "applications": [],
   "settings": [],

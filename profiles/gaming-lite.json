@@ -1,8 +1,8 @@
 {
   "id": "gaming-lite",
-  "name": "Gaming Lite",
+  "name": "Jogos Leve",
   "version": 1,
-  "description": "Conservative starting point for gaming. No application removals are selected by default.",
+  "description": "Ponto de partida conservador para jogos. Nenhuma remoção de aplicativos é selecionada por padrão.",
   "riskLevel": "SAFE",
   "applications": [],
   "settings": [],

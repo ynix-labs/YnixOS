@@ -1,8 +1,8 @@
 {
   "id": "custom",
-  "name": "Custom",
+  "name": "Personalizado",
   "version": 1,
-  "description": "Empty user profile. Populate only after reviewing supported catalog entries.",
+  "description": "Perfil vazio para configuração individual após a implementação do catálogo validado.",
   "riskLevel": "SAFE",
   "applications": [],
   "settings": [],

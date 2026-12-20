@@ -13,13 +13,16 @@ public static class ProfileValidator
     public static IReadOnlyList<ValidationIssue> Validate(CustomizationProfile? p)
     {
         var issues = new List<ValidationIssue>();
-        if (p is null) return [new("profile.null", "Profile is empty.")];
-        if (string.IsNullOrWhiteSpace(p.Id) || p.Id.Length > 80 || p.Id.Any(c => !(char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '.'))) issues.Add(new("profile.id", "Profile ID must use letters, numbers, dot, underscore or hyphen (max 80 chars)."));
-        if (string.IsNullOrWhiteSpace(p.Name)) issues.Add(new("profile.name", "Profile name is required."));
-        if (p.Version < 1) issues.Add(new("profile.version", "Profile version must be positive."));
-        if (!Enum.TryParse<RiskLevel>(p.RiskLevel, true, out _)) issues.Add(new("profile.risk", "Risk level must be SAFE, ADVANCED or EXPERIMENTAL."));
-        if (p.Applications is null || p.Settings is null || p.ProtectedComponents is null) issues.Add(new("profile.collections", "Profile collections must be present."));
-        if (p.Applications?.Any(x => Protected.Contains(x)) == true) issues.Add(new("profile.protected", "Profile requests removal of a protected component."));
+        if (p is null) return [new("profile.null", "O perfil está vazio.")];
+        if (string.IsNullOrWhiteSpace(p.Id) || p.Id.Length > 80 || p.Id.Any(c => !(char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '.'))) issues.Add(new("profile.id", "O identificador deve usar letras, números, ponto, sublinhado ou hífen (máximo de 80 caracteres)."));
+        if (string.IsNullOrWhiteSpace(p.Name)) issues.Add(new("profile.name", "O nome do perfil é obrigatório."));
+        if (p.Version < 1) issues.Add(new("profile.version", "A versão do perfil deve ser maior que zero."));
+        if (!Enum.TryParse<RiskLevel>(p.RiskLevel, true, out _)) issues.Add(new("profile.risk", "O nível de risco deve ser SAFE, ADVANCED ou EXPERIMENTAL."));
+        if (p.Applications is null || p.Settings is null || p.ProtectedComponents is null) issues.Add(new("profile.collections", "As listas do perfil precisam estar presentes."));
+        if (p.Applications?.Any(x => Protected.Contains(x)) == true) issues.Add(new("profile.protected", "O perfil solicita remover um componente protegido."));
+        if (p.Applications is { Length: > 0 } && !issues.Any(x => x.Code == "profile.protected")) issues.Add(new("profile.catalog-unavailable", "As alterações de aplicativos não podem ser executadas: o catálogo de componentes revisado ainda não foi implementado."));
+        if (p.Settings is { Length: > 0 }) issues.Add(new("profile.settings-unavailable", "As alterações de registro e configurações ainda não podem ser executadas."));
         return issues;
     }
 }
+

@@ -1,5 +1,5 @@
-using System.Diagnostics;
 using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using YnixOS.Core;
 
@@ -10,41 +10,53 @@ public sealed class ProfileService
     private static readonly JsonSerializerOptions Options = new() { PropertyNameCaseInsensitive = true, ReadCommentHandling = JsonCommentHandling.Skip };
     public async Task<(CustomizationProfile? Profile, IReadOnlyList<ValidationIssue> Issues)> LoadAsync(string path, CancellationToken cancellationToken = default)
     {
-        var full = Path.GetFullPath(path);
-        if (!File.Exists(full)) return (null, [new("profile.missing", "Profile file was not found.")]);
-        try { var p = await JsonSerializer.DeserializeAsync<CustomizationProfile>(File.OpenRead(full), Options, cancellationToken); return (p, ProfileValidator.Validate(p)); }
+        string full;
+        try { full = Path.GetFullPath(path); }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException) { return (null, [new("profile.path", "O caminho do perfil é inválido: " + ex.Message)]); }
+        if (!File.Exists(full)) return (null, [new("profile.missing", "O arquivo do perfil não foi encontrado.")]);
+        try { await using var file = File.OpenRead(full); var p = await JsonSerializer.DeserializeAsync<CustomizationProfile>(file, Options, cancellationToken); return (p, ProfileValidator.Validate(p)); }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException) { return (null, [new("profile.read", ex.Message)]); }
     }
 }
-
 public sealed class ImageInspector
 {
     public async Task<ImageInfo> InspectAsync(string path, CancellationToken cancellationToken = default)
     {
         var full = Path.GetFullPath(path);
-        if (!File.Exists(full)) throw new FileNotFoundException("Source ISO was not found.", full);
+        if (!File.Exists(full)) throw new FileNotFoundException("A ISO de origem não foi encontrada.", full);
         await using var stream = new FileStream(full, FileMode.Open, FileAccess.Read, FileShare.Read, 1024 * 1024, true);
-        var hash = Convert.ToHexString(await SHA256.HashDataAsync(stream, cancellationToken));
-        var bytes = new byte[1024 * 1024]; stream.Position = 0; var read = await stream.ReadAsync(bytes, cancellationToken);
-        var text = System.Text.Encoding.Latin1.GetString(bytes, 0, read);
-        var issues = new List<ValidationIssue>();
-        if (read < 32768 || !text.Contains("CD001", StringComparison.Ordinal)) issues.Add(new("iso.signature", "ISO 9660 signature was not found in the primary volume descriptor."));
-        var hasWim = text.Contains("install.wim", StringComparison.OrdinalIgnoreCase); var hasEsd = text.Contains("install.esd", StringComparison.OrdinalIgnoreCase);
-        if (!hasWim && !hasEsd) issues.Add(new("iso.install-image", "install.wim/install.esd was not detected in the sampled ISO data; mount or extract media for authoritative inspection."));
-        return new(full, new FileInfo(full).Length, hash, hasWim || hasEsd, hasWim ? "install.wim" : hasEsd ? "install.esd" : null, text.Contains("etfsboot.com", StringComparison.OrdinalIgnoreCase), text.Contains("efisys.bin", StringComparison.OrdinalIgnoreCase), "Unknown (requires DISM image metadata)", issues);
+        var length = stream.Length; var hash = Convert.ToHexString(await SHA256.HashDataAsync(stream, cancellationToken));
+        var descriptor = new byte[7]; if (length >= 32775) { stream.Position = 32768; await stream.ReadExactlyAsync(descriptor, cancellationToken); }
+        var pvdValid = descriptor[0] == 1 && Encoding.ASCII.GetString(descriptor, 1, 5) == "CD001" && descriptor[6] == 1;
+        var issues = new List<ValidationIssue>(); if (!pvdValid) issues.Add(new("iso.signature", "A assinatura do descritor primário ISO 9660 não foi encontrada no setor 16."));
+        return new(full, length, hash, false, null, false, false, "Desconhecida (consulte a imagem de instalação com o DISM)", issues);
     }
 }
 
 public sealed class DryRunService
 {
-    public DryRunReport Plan(CustomizationProfile profile, string? sourceIso, string? outputIso)
+    public async Task<DryRunReport> PlanAsync(CustomizationProfile profile, string? sourceIso, string? outputIso, CancellationToken cancellationToken = default)
     {
         var issues = ProfileValidator.Validate(profile).ToList();
-        if (string.IsNullOrWhiteSpace(sourceIso) || !File.Exists(sourceIso)) issues.Add(new("source.missing", "Select an existing source ISO."));
-        if (string.IsNullOrWhiteSpace(outputIso)) issues.Add(new("output.missing", "Choose a new output ISO path."));
-        else if (!string.IsNullOrWhiteSpace(sourceIso) && Path.GetFullPath(sourceIso).Equals(Path.GetFullPath(outputIso), StringComparison.OrdinalIgnoreCase)) issues.Add(new("output.overwrite", "Output must not overwrite the source ISO."));
-        var ops = new[] { new PlannedOperation("inspect", "Inspect source media and profile", "SAFE", false), new PlannedOperation("extract", "Extract ISO into an isolated workspace", "ADVANCED", true), new PlannedOperation("mount", "Mount selected Windows image (requires elevated DISM)", "ADVANCED", true), new PlannedOperation("customize", "Apply explicitly selected supported customizations", profile.RiskLevel, true), new PlannedOperation("rebuild", "Rebuild to a new ISO and calculate SHA-256", "ADVANCED", true) };
-        return new(profile.Id, DateTimeOffset.UtcNow, ops, issues, issues.Count == 0);
+        ImageInfo? sourceInfo = null;
+        if (string.IsNullOrWhiteSpace(sourceIso) || !File.Exists(sourceIso)) issues.Add(new("source.missing", "Selecione uma ISO de origem existente."));
+        else
+        {
+            try { sourceInfo = await new ImageInspector().InspectAsync(sourceIso, cancellationToken); issues.AddRange(sourceInfo.Issues); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { issues.Add(new("source.read", ex.Message)); }
+        }
+        if (string.IsNullOrWhiteSpace(outputIso)) issues.Add(new("output.missing", "Escolha um novo caminho para a ISO de saída."));
+        else
+        {
+            var outputFull = Path.GetFullPath(outputIso);
+            if (!string.IsNullOrWhiteSpace(sourceIso) && Path.GetFullPath(sourceIso).Equals(outputFull, StringComparison.OrdinalIgnoreCase)) issues.Add(new("output.overwrite", "A saída não pode sobrescrever a ISO de origem."));
+            if (File.Exists(outputFull)) issues.Add(new("output.exists", "O arquivo de saída já existe; escolha outro destino."));
+            var parent = Path.GetDirectoryName(outputFull);
+            if (string.IsNullOrWhiteSpace(parent) || !Directory.Exists(parent)) issues.Add(new("output.directory", "A pasta de saída não existe."));
+        }
+        foreach (var tool in ToolDetector.Detect().Where(t => !t.Available)) issues.Add(new($"tool.missing.{tool.Name.ToLowerInvariant()}", $"A ferramenta obrigatória {tool.Name}  não está disponível: {tool.Requirement}."));
+        var ops = new[] { new PlannedOperation("inspect", "Analisar a ISO de origem e o perfil", "SAFE", false), new PlannedOperation("extract", "Extrair a ISO para uma área de trabalho isolada", "ADVANCED", true), new PlannedOperation("mount", "Montar a imagem do Windows selecionada (o DISM elevado é necessário)", "ADVANCED", true), new PlannedOperation("customize", "Aplicar somente personalizações compatíveis e revisadas", profile.RiskLevel, true), new PlannedOperation("rebuild", "Gerar uma nova ISO e calcular o SHA-256", "ADVANCED", true) };
+        return new(profile.Id, DateTimeOffset.UtcNow, ops, issues, issues.Count == 0 && sourceInfo is not null);
     }
 }
 
@@ -54,7 +66,10 @@ public static class ToolDetector
     public static IReadOnlyList<ToolStatus> Detect()
     {
         var dism = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "dism.exe");
-        var oscdimg = new[] { Environment.GetEnvironmentVariable("OSCDIMG"), Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Windows Kits", "10", "Assessment and Deployment Kit", "Deployment Tools", "amd64", "Oscdimg", "oscdimg.exe") }.FirstOrDefault(x => !string.IsNullOrWhiteSpace(x) && File.Exists(x));
-        return [new("DISM", File.Exists(dism), File.Exists(dism) ? dism : null, "Windows servicing tool"), new("oscdimg", oscdimg is not null, oscdimg, "Windows ADK Deployment Tools (ISO creation)")];
+        var oscdimg = new[] { Environment.GetEnvironmentVariable("OSCDIMG"), Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Windows Kits", "10", "Assessment and Deployment Kit", "Deployment Tools", "amd64", "Oscdimg", "oscdimg.exe"), Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Windows Kits", "10", "Assessment and Deployment Kit", "Deployment Tools", "arm64", "Oscdimg", "oscdimg.exe") }.FirstOrDefault(x => !string.IsNullOrWhiteSpace(x) && File.Exists(x));
+        return [new("DISM", File.Exists(dism), File.Exists(dism) ? dism : null, "Ferramenta de manutenção do Windows"), new("oscdimg", oscdimg is not null, oscdimg, "Ferramentas de Implantação do Windows ADK (criação de ISO)")];
     }
 }
+
+
+
