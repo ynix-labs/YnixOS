@@ -12,6 +12,8 @@ Verificação anterior: `dotnet build YnixOS.slnx` terminou com 0 avisos e 0 err
 
 Nesta retomada, perfis passaram a mostrar componentes protegidos em português; a CLI e a interface traduzem especificamente o erro DISM 740, sem classificar qualquer ocorrência do número 740 como problema de elevação. O nome de imagem ausente no parser agora tem fallback em português. Foi executada a ajuda da CLI e validado o perfil `clean-everyday.json`; ambas as saídas estavam em português e o perfil não apresentou problemas. Build concluído com 0 avisos/erros e 29 testes passaram, incluindo teste unitário novo para o fallback localizado.
 
+Também foram executados o Dry Run CLI em uma amostra UDF pequena (relatório PT-BR correto, bloqueado somente pela ausência de `oscdimg`) e a exportação CLI dos logs (ZIP criado e contém `operations.jsonl`). Corrigido espaço duplicado na mensagem de ferramenta ausente.
+
 O projeto ainda não atende todo o checklist de MVP; faltam principalmente catálogo e aplicação real de personalizações, ciclo DISM real, ADK/`oscdimg`, reconstrução de ISO inicializável e inicialização em VM.
 
 Próximo passo: executar build/testes após a correção de tradução; depois avançar no catálogo explícito de personalizações suportadas e seus testes com montagem simulada. O ciclo DISM em cópia real continua pendente de autorização específica. Não executar o instalador do pendrive.

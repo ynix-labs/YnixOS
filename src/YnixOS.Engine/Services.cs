@@ -63,7 +63,7 @@ public sealed class DryRunService
             var parent = Path.GetDirectoryName(outputFull);
             if (string.IsNullOrWhiteSpace(parent) || !Directory.Exists(parent)) issues.Add(new("output.directory", "A pasta de saída não existe."));
         }
-        foreach (var tool in ToolDetector.Detect().Where(t => !t.Available)) issues.Add(new($"tool.missing.{tool.Name.ToLowerInvariant()}", $"A ferramenta obrigatória {tool.Name}  não está disponível: {tool.Requirement}."));
+        foreach (var tool in ToolDetector.Detect().Where(t => !t.Available)) issues.Add(new($"tool.missing.{tool.Name.ToLowerInvariant()}", $"A ferramenta obrigatória {tool.Name} não está disponível: {tool.Requirement}."));
         var ops = new[] { new PlannedOperation("inspect", "Analisar a ISO de origem e o perfil", "SAFE", false), new PlannedOperation("extract", "Extrair a ISO para uma área de trabalho isolada", "ADVANCED", true), new PlannedOperation("mount", "Montar a imagem do Windows selecionada (o DISM elevado é necessário)", "ADVANCED", true), new PlannedOperation("customize", "Aplicar somente personalizações compatíveis e revisadas", profile.RiskLevel, true), new PlannedOperation("rebuild", "Gerar uma nova ISO e calcular o SHA-256", "ADVANCED", true) };
         return new(profile.Id, DateTimeOffset.UtcNow, ops, issues, issues.Count == 0 && sourceInfo is not null);
     }
