@@ -88,6 +88,7 @@ public sealed class ImageMountService
             throw new NotSupportedException("Somente imagens WIM ou ESD podem ser preparadas para manutenção.");
 
         var root = Path.GetFullPath(workspaceRoot);
+        EnsureWorkspaceIsSeparateFromRemovableSource(source, root, new DriveInfo(Path.GetPathRoot(source)!).DriveType);
         if (!Directory.Exists(root)) throw new DirectoryNotFoundException("A pasta de trabalho deve existir antes de preparar a imagem.");
         var jobRoot = Path.Combine(root, "YnixOS-" + Guid.NewGuid().ToString("N"));
         var workingWim = Path.Combine(jobRoot, "install.wim");
@@ -207,6 +208,15 @@ public sealed class ImageMountService
         await using var output = new FileStream(destination, FileMode.CreateNew, FileAccess.Write, FileShare.None, 4 * 1024 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
         await input.CopyToAsync(output, 4 * 1024 * 1024, cancellationToken);
         await output.FlushAsync(cancellationToken);
+    }
+
+    public static void EnsureWorkspaceIsSeparateFromRemovableSource(string sourcePath, string workspacePath, DriveType sourceDriveType)
+    {
+        if (sourceDriveType != DriveType.Removable) return;
+        var sourceRoot = Path.GetPathRoot(Path.GetFullPath(sourcePath));
+        var workspaceRoot = Path.GetPathRoot(Path.GetFullPath(workspacePath));
+        if (sourceRoot is not null && workspaceRoot is not null && sourceRoot.Equals(workspaceRoot, StringComparison.OrdinalIgnoreCase))
+            throw new UnauthorizedAccessException("A pasta de trabalho não pode ficar na mesma unidade removível da imagem de origem. Escolha uma unidade local para preservar o pendrive.");
     }
 }
 

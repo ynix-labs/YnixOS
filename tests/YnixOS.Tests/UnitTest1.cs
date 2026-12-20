@@ -61,6 +61,12 @@ public class StructuredLogTests
 
 public class ImageMountLifecycleTests
 {
+    [Fact] public void RejectsWorkFolderOnTheRemovableSourceDrive()
+    {
+        Assert.Throws<UnauthorizedAccessException>(() => ImageMountService.EnsureWorkspaceIsSeparateFromRemovableSource(@"D:\x64\sources\install.esd", @"D:\YnixOS-work", DriveType.Removable));
+        ImageMountService.EnsureWorkspaceIsSeparateFromRemovableSource(@"D:\x64\sources\install.esd", @"C:\YnixOS-work", DriveType.Removable);
+    }
+
     private sealed class AdminProbe(bool allowed) : IAdministratorProbe { public bool IsAdministrator() => allowed; }
     private sealed class MetadataInspector : IDismImageInspector
     {
