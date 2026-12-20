@@ -1,6 +1,7 @@
 # Histórico de alterações
 
 ## 0.4.0 — fluxo de mídia e imagem (2026-12-20)
+- Refinado o tratamento do erro DISM 740 para reconhecer apenas mensagens de elevação, traduzido o fallback de edição desconhecida e ampliada a cobertura unitária.
 - Textos dos componentes protegidos nos perfis revisados para português do Brasil; mensagens de bloqueio do DISM por falta de elevação agora orientam a abertura como administrador.
 - Adicionadas cópia isolada de mídia, aplicação segura de XML autônomo e reconstrução BIOS/UEFI com inspeção estrutural antes da publicação.
 - Adicionado ciclo DISM com cópia de trabalho, exportação de ESD para WIM, confirmação/descarte e recuperação registrada.

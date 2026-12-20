@@ -21,6 +21,7 @@ public class ToolDetectionTests { [Fact] public void ReportsRequiredToolsWithout
 public class DismOutputTests
 {
     [Fact] public void ParsesImageIndicesAndMetadata() { var result = DismImageInspector.ParseEnglishOutput("Deployment Image Servicing and Management tool\nIndex : 1\nName : Windows 11 Pro\nDescription : Windows 11 Pro\nSize : 15.000.000.000 bytes\nArchitecture : x64\nEdition : Professional\nVersion : 10.0.26100\nIndex : 2\nName : Windows 11 Home\n"); Assert.Equal(2, result.Count); Assert.Equal("Windows 11 Pro", result[0].Name); Assert.Equal(15000000000, result[0].SizeBytes); Assert.Equal("x64", result[0].Architecture); Assert.Equal("Professional", result[0].Edition); Assert.Equal("10.0.26100", result[0].Version); }
+    [Fact] public void MissingImageNameUsesPortugueseFallback() { var result = DismImageInspector.ParseEnglishOutput("Index : 1\nEdition : Professional\n"); Assert.Equal("Desconhecido", Assert.Single(result).Name); }
     [Fact] public async Task IsoInspectorChecksPvdAtRequiredSectorAndHashes() { var path = Path.Combine(Path.GetTempPath(), $"ynix-{Guid.NewGuid():N}.iso"); try { var data = new byte[32775]; data[32768] = 1; System.Text.Encoding.ASCII.GetBytes("CD001").CopyTo(data, 32769); data[32774] = 1; await File.WriteAllBytesAsync(path, data); var info = await new ImageInspector().InspectAsync(path); Assert.Empty(info.Issues); Assert.Equal(64, info.Sha256.Length); Assert.False(info.HasInstallImage); } finally { File.Delete(path); } }
     [Fact] public async Task IsoInspectorAcceptsUdfRecognitionSequence()
     {

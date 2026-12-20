@@ -105,7 +105,7 @@ public sealed class DismImageInspector : IDismImageInspector
     public static IReadOnlyList<ImageEdition> ParseEnglishOutput(string output)
     {
         var result = new List<ImageEdition>(); int? index = null; string? name = null; string? description = null; long? size = null; string? architecture = null; string? edition = null; string? version = null;
-        void Flush() { if (index.HasValue) result.Add(new(index.Value, name ?? "Unknown", description, size, architecture, edition, version)); index = null; name = null; description = null; size = null; architecture = null; edition = null; version = null; }
+        void Flush() { if (index.HasValue) result.Add(new(index.Value, name ?? "Desconhecido", description, size, architecture, edition, version)); index = null; name = null; description = null; size = null; architecture = null; edition = null; version = null; }
         foreach (var raw in output.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries))
         {
             var line = raw.Trim(); var colon = line.IndexOf(':'); if (colon <= 0) continue;

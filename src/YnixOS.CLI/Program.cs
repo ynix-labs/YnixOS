@@ -103,9 +103,14 @@ try
 
 catch (Exception ex)
 {
-    timer.Stop(); Console.Error.WriteLine($"A operação falhou: {ex.Message}"); Environment.ExitCode = 1;
+    timer.Stop(); Console.Error.WriteLine($"A operação falhou: {MensagemPt(ex.Message)}"); Environment.ExitCode = 1;
     try { await logger.WriteAsync(new(DateTimeOffset.UtcNow, buildId, "cli", command, 1, timer.ElapsedMilliseconds, "failed", ex.GetType().Name, [])); } catch { Console.Error.WriteLine("Não foi possível gravar o log da operação."); }
 }
+
+static string MensagemPt(string mensagem) =>
+    (mensagem.Contains("código 740", StringComparison.OrdinalIgnoreCase) || mensagem.Contains("error: 740", StringComparison.OrdinalIgnoreCase) || mensagem.Contains("error 740", StringComparison.OrdinalIgnoreCase))
+        ? "O DISM precisa de permissões de administrador para esta operação. Execute a CLI como administrador; a imagem de origem não foi alterada."
+        : mensagem;
 
 static string RiscoPt(string risco) => risco.ToUpperInvariant() switch
 {
@@ -117,11 +122,12 @@ static string RiscoPt(string risco) => risco.ToUpperInvariant() switch
 
 static string ComponentePt(string componente) => componente switch
 {
+    "Windows Defender" => "Microsoft Defender",
     "Windows Installer" => "Instalador do Windows",
     "Network Components" => "Componentes de rede",
     "Boot Components" => "Componentes de inicialização",
     "Servicing Stack" => "Pilha de manutenção do Windows",
-    "Windows Shell" => "Shell do Windows",
+    "Windows Shell" => "Interface do Windows",
     _ => componente
 };
 

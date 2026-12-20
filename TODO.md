@@ -5,15 +5,15 @@
 - [x] Validação de perfil e bloqueio de alterações sem catálogo revisado.
 - [x] CLI em PT-BR para ferramentas, inspeção, simulação, mídia, imagem, XML autônomo e logs.
 - [x] Inspeção DISM por índice com arquitetura, edição, versão e tamanho; pendrive x64 real identificou quatro edições em consulta somente leitura.
-- [x] Inspeção ISO em modo de leitura, hash, descoberta de imagem e desmontagem solicitada na limpeza.
+- [x] Fluxo de inspeção ISO em modo de leitura, hash, descoberta de imagem e desmontagem solicitada na limpeza; a inspeção da mídia UDF disponível chegou ao DISM, mas a enumeração por ISO real segue pendente por exigir elevação.
 - [x] Simulação de prontidão verifica estrutura, caminhos e ferramentas, sem alterar arquivos.
 - [x] XML autônomo restrito validado e aplicado atomicamente a cópia gerenciada de mídia.
 - [x] Preparação de área de trabalho isolada com manifesto e proteção contra links de reanálise.
-- [x] Ciclo DISM de cópia, exportação ESD→WIM, montagem, confirmação/descarte e recuperação de sessão.
+- [x] Ciclo DISM implementado com cópia, exportação ESD→WIM, montagem, confirmação/descarte e recuperação de sessão; o ciclo completo com DISM real ainda precisa ser executado em cópia de laboratório.
 - [x] Reconstrutor de ISO com argumentos BIOS/UEFI, validação estrutural temporária, hash e publicação sem sobrescrita.
 - [x] Comando `validar-iso` verifica a estrutura final, edições e presença de inicialização BIOS/UEFI.
 - [x] Interface responsiva em PT-BR; documentação de uso e segurança.
-- [x] Compilação sem avisos/erros e 28 testes automatizados aprovados.
+- [x] Compilação sem avisos/erros e 29 testes automatizados aprovados (última execução: 20/12/2026).
 - [ ] Testar inspeção e preparação com uma ISO real.
 - [ ] Executar montagem/confirmação/descarte usando DISM real numa cópia de laboratório.
 - [ ] Instalar/detectar Windows ADK e reconstruir ISO real com `oscdimg`.
