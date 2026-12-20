@@ -5,11 +5,17 @@ public sealed record CustomizationProfile(string Id, string Name, int Version, s
 public sealed record ValidationIssue(string Code, string Message);
 public sealed record ImageInfo(string Path, long SizeBytes, string Sha256, bool HasInstallImage, string? InstallImageName, bool HasBiosBoot, bool HasUefiBoot, string ArchitectureHint, IReadOnlyList<ValidationIssue> Issues);
 public sealed record PlannedOperation(string Id, string Description, string Risk, bool Destructive);
-public sealed record DryRunReport(string ProfileId, DateTimeOffset CreatedAt, IReadOnlyList<PlannedOperation> Operations, IReadOnlyList<ValidationIssue> Issues, bool CanProceed);
+public sealed record DryRunReport(string ProfileId, DateTimeOffset CreatedAt, IReadOnlyList<PlannedOperation> Operations, IReadOnlyList<ValidationIssue> Issues, bool CanProceed, IReadOnlyList<string> RequestedApplications, IReadOnlyList<string> RequestedSettings, IReadOnlyList<string> ProtectedComponents);
 
 public static class ProfileValidator
 {
-    private static readonly HashSet<string> Protected = new(StringComparer.OrdinalIgnoreCase) { "Windows Defender", "Windows Update", "Windows Installer", "Microsoft Store", "Network Components", "Boot Components", "Servicing Stack", "Windows Shell" };
+    public static IReadOnlyList<string> RequiredProtectedComponents { get; } = ["Microsoft Defender", "Windows Update", "Instalador do Windows", "Microsoft Store", "Componentes de rede", "Componentes de inicialização", "Drivers essenciais", "Pilha de manutenção do Windows", "Infraestrutura de atualização", "Interface do Windows"];
+    private static readonly HashSet<string> Protected = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Windows Defender", "Microsoft Defender", "Windows Update", "Windows Installer", "Instalador do Windows", "Microsoft Store",
+        "Network Components", "Componentes de rede", "Boot Components", "Componentes de inicialização", "Essential Drivers", "Drivers essenciais",
+        "Servicing Stack", "Pilha de manutenção do Windows", "Update Infrastructure", "Infraestrutura de atualização", "Windows Shell", "Interface do Windows"
+    };
     public static IReadOnlyList<ValidationIssue> Validate(CustomizationProfile? p)
     {
         var issues = new List<ValidationIssue>();

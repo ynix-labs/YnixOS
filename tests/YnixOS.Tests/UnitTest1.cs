@@ -10,9 +10,25 @@ public class ProfileValidationTests
     [Fact] public void AcceptsLocalizedAdvancedRiskValue() { var p = new CustomizationProfile("avancado", "Avançado", 1, "", "AVANÇADO", [], [], []); Assert.Empty(ProfileValidator.Validate(p)); }
     [Fact] public void AcceptsLegacyEnglishRiskValue() { var p = new CustomizationProfile("legacy", "Compatibilidade", 1, "", "SAFE", [], [], []); Assert.Empty(ProfileValidator.Validate(p)); }
     [Fact] public void RejectsProtectedComponentRemoval() { var p = new CustomizationProfile("bad", "Inválido", 1, "", "SEGURO", ["Windows Defender"], [], []); Assert.Contains(ProfileValidator.Validate(p), x => x.Code == "profile.protected"); }
+    [Fact] public void RejectsLocalizedProtectedComponentRemoval() { var p = new CustomizationProfile("bad", "Inválido", 1, "", "SEGURO", ["Drivers essenciais"], [], []); Assert.Contains(ProfileValidator.Validate(p), x => x.Code == "profile.protected"); }
     [Fact] public void RejectsUncataloguedApplicationsAndSettings() { var p = new CustomizationProfile("bad", "Inválido", 1, "", "SEGURO", ["Contoso.App"], ["DisablePrivacy"], []); Assert.Contains(ProfileValidator.Validate(p), x => x.Code == "profile.catalog-unavailable"); Assert.Contains(ProfileValidator.Validate(p), x => x.Code == "profile.settings-unavailable"); }
     [Fact] public void RejectsUnknownRiskAndUnsafeId() { var p = new CustomizationProfile("../bad", "Bad", 0, "", "UNKNOWN", [], [], []); Assert.True(ProfileValidator.Validate(p).Count >= 3); }
     [Fact] public async Task DryRunDoesNotProceedForMissingInputs() { var p = new CustomizationProfile("safe", "Seguro", 1, "", "SEGURO", [], [], []); Assert.False((await new DryRunService().PlanAsync(p, null, null)).CanProceed); }
+    [Fact] public async Task DryRunListsRequestedChangesAndRequiredProtections()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), $"ynix-plan-{Guid.NewGuid():N}"); Directory.CreateDirectory(directory);
+        var source = Path.Combine(directory, "origem.iso"); var data = new byte[32775]; data[32768] = 1; System.Text.Encoding.ASCII.GetBytes("CD001").CopyTo(data, 32769); data[32774] = 1; await File.WriteAllBytesAsync(source, data);
+        try
+        {
+            var profile = new CustomizationProfile("plano", "Plano", 1, "", "SEGURO", ["Contoso.App"], ["configuracao-experimental"], ["Proteção definida no perfil"]);
+            var report = await new DryRunService().PlanAsync(profile, source, Path.Combine(directory, "saida.iso"));
+            Assert.Contains("Contoso.App", report.RequestedApplications); Assert.Contains("configuracao-experimental", report.RequestedSettings);
+            Assert.Contains("Microsoft Defender", report.ProtectedComponents); Assert.Contains("Drivers essenciais", report.ProtectedComponents);
+            Assert.Contains("Proteção definida no perfil", report.ProtectedComponents); Assert.Contains(report.Issues, x => x.Code == "profile.catalog-unavailable");
+            Assert.Contains(report.Issues, x => x.Code == "profile.settings-unavailable");
+        }
+        finally { Directory.Delete(directory, true); }
+    }
     [Fact] public async Task RejectsInvalidProfilePath() { var result = await new ProfileService().LoadAsync("invalid\0path"); Assert.Null(result.Profile); Assert.Contains(result.Issues, x => x.Code == "profile.path"); }
     [Fact] public async Task LoadsAndValidatesLocalizedProfileFile() { var path = Path.Combine(Path.GetTempPath(), $"ynix-profile-{Guid.NewGuid():N}.json"); try { await File.WriteAllTextAsync(path, """{"id":"unit","name":"Teste","version":1,"description":"perfil de teste","riskLevel":"SEGURO","applications":[],"settings":[],"protectedComponents":[]}"""); var result = await new ProfileService().LoadAsync(path); Assert.NotNull(result.Profile); Assert.Empty(result.Issues); } finally { File.Delete(path); } }
     [Fact] public async Task DryRunReportsIsoAndMissingAdkTool() { var dir = Path.Combine(Path.GetTempPath(), $"ynix-dry-{Guid.NewGuid():N}"); Directory.CreateDirectory(dir); var source = Path.Combine(dir, "source.iso"); try { var bytes = new byte[32775]; bytes[32768] = 1; System.Text.Encoding.ASCII.GetBytes("CD001").CopyTo(bytes, 32769); bytes[32774] = 1; await File.WriteAllBytesAsync(source, bytes); var p = new CustomizationProfile("safe", "Seguro", 1, "", "SEGURO", [], [], []); var report = await new DryRunService().PlanAsync(p, source, Path.Combine(dir, "output.iso")); Assert.Contains(report.Issues, x => x.Code == "tool.missing.oscdimg"); Assert.False(report.CanProceed); } finally { Directory.Delete(dir, true); } }

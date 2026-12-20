@@ -1,6 +1,8 @@
 # Histórico de alterações
 
 ## 0.4.0 — fluxo de mídia e imagem (2026-12-20)
+- Ampliada a cobertura do Dry Run: saída CLI exibe listas solicitadas e proteções; validação bloqueia nomes exatos PT-BR de componentes essenciais.
+- Dry Run agora detalha aplicativos/configurações solicitados e componentes protegidos do produto/perfil; bloqueios por componentes protegidos aceitam também os nomes PT-BR e continuam usando correspondência exata.
 - Executado novamente o fluxo CLI `autonomo gerar` → `autonomo validar` com `pt-BR`, teclado ABNT2 e fuso horário brasileiro; o XML de laboratório passou sem problemas.
 - Extraída a geração de XML para serviço da Engine com validação antes da gravação, escrita atômica, nome único e hash SHA-256; adicionada cobertura automatizada dos valores PT-BR.
 - Adicionado formulário responsivo em PT-BR para gerar XML autônomo com idioma, região, teclado, fuso, nome opcional e arquitetura; o arquivo passa por validação estrutural antes de ser salvo. A janela agora inicia maximizada e pode ser restaurada.

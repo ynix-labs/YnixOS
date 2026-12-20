@@ -111,6 +111,12 @@ public sealed class BuilderViewModel : ObservableObject
             var result = await _dryRun.PlanAsync(SelectedProfile, IsoPath, OutputPath);
             var lines = new List<string> { $"Perfil: {SelectedProfile.Name}", $"Resultado: {(result.CanProceed ? "apto para prosseguir" : "bloqueado")}", "", "Etapas planejadas:" };
             lines.AddRange(result.Operations.Select((op, i) => $"{i + 1}. {op.Description} — {RiskPt(op.Risk)}"));
+            lines.Add(""); lines.Add("Aplicativos solicitados:");
+            lines.AddRange(result.RequestedApplications.Count == 0 ? ["Nenhum."] : result.RequestedApplications);
+            lines.Add(""); lines.Add("Configurações solicitadas:");
+            lines.AddRange(result.RequestedSettings.Count == 0 ? ["Nenhuma."] : result.RequestedSettings);
+            lines.Add(""); lines.Add("Componentes protegidos:");
+            lines.AddRange(result.ProtectedComponents.Select(ComponentePt));
             lines.Add(""); lines.Add("Pendências e bloqueios:");
             lines.AddRange(result.Issues.Count == 0 ? ["Nenhum bloqueio encontrado."] : result.Issues.Select(issue => $"• {MensagemPt(issue.Message)}"));
             lines.Add(""); lines.Add("Nenhuma alteração foi executada nesta simulação.");
@@ -196,6 +202,19 @@ public sealed class BuilderViewModel : ObservableObject
         }
         catch (Exception ex) { Status = "Falha ao gerar ou validar a ISO: " + MensagemPt(ex.Message); await LogAsync("iso-build", watch, "failed", ex.GetType().Name); }
     }
+
+    private static string ComponentePt(string component) => component switch
+    {
+        "Windows Defender" => "Microsoft Defender",
+        "Windows Installer" => "Instalador do Windows",
+        "Network Components" => "Componentes de rede",
+        "Boot Components" => "Componentes de inicialização",
+        "Essential Drivers" => "Drivers essenciais",
+        "Servicing Stack" => "Pilha de manutenção do Windows",
+        "Update Infrastructure" => "Infraestrutura de atualização",
+        "Windows Shell" => "Interface do Windows",
+        _ => component
+    };
 
     private static string RiskPt(string risk) => risk.ToUpperInvariant() switch { "SAFE" => "SEGURO", "ADVANCED" => "AVANÇADO", "EXPERIMENTAL" => "EXPERIMENTAL", _ => risk };
     private static string MensagemPt(string message) => message switch
