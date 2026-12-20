@@ -33,12 +33,13 @@ public sealed class BuilderViewModel : ObservableObject
     private readonly UnattendService _unattend;
     private readonly UnattendFileService _unattendFiles;
     private readonly UnattendMediaService _unattendMedia;
+    private readonly ProfileCustomizationService _profileCustomization;
     private readonly IsoWorkspaceService _isoWorkspace;
     private readonly IsoBuildService _isoBuild;
-    public BuilderViewModel(StructuredFileLogger logger, ProfileService profiles, IsoInspectionService isoInspection, DryRunService dryRun, UnattendService unattend, UnattendFileService unattendFiles, UnattendMediaService unattendMedia, IsoWorkspaceService isoWorkspace, IsoBuildService isoBuild)
+    public BuilderViewModel(StructuredFileLogger logger, ProfileService profiles, IsoInspectionService isoInspection, DryRunService dryRun, UnattendService unattend, UnattendFileService unattendFiles, UnattendMediaService unattendMedia, ProfileCustomizationService profileCustomization, IsoWorkspaceService isoWorkspace, IsoBuildService isoBuild)
     {
-        _logger = logger; _profiles = profiles; _isoInspection = isoInspection; _dryRun = dryRun; _unattend = unattend; _unattendFiles = unattendFiles; _unattendMedia = unattendMedia; _isoWorkspace = isoWorkspace; _isoBuild = isoBuild;
-        InspectIsoCommand = new AsyncCommand(InspectIsoAsync); ValidateProfileCommand = new AsyncCommand(ValidateProfileAsync); DryRunCommand = new AsyncCommand(RunDryRunAsync); GenerateUnattendCommand = new AsyncCommand(GenerateUnattendAsync); ValidateUnattendCommand = new AsyncCommand(ValidateUnattendAsync); ApplyUnattendCommand = new AsyncCommand(ApplyUnattendAsync); PrepareMediaCommand = new AsyncCommand(PrepareMediaAsync); BuildIsoCommand = new AsyncCommand(BuildIsoAsync);
+        _logger = logger; _profiles = profiles; _isoInspection = isoInspection; _dryRun = dryRun; _unattend = unattend; _unattendFiles = unattendFiles; _unattendMedia = unattendMedia; _profileCustomization = profileCustomization; _isoWorkspace = isoWorkspace; _isoBuild = isoBuild;
+        InspectIsoCommand = new AsyncCommand(InspectIsoAsync); ValidateProfileCommand = new AsyncCommand(ValidateProfileAsync); ApplyProfileCommand = new AsyncCommand(ApplyProfileAsync); DryRunCommand = new AsyncCommand(RunDryRunAsync); GenerateUnattendCommand = new AsyncCommand(GenerateUnattendAsync); ValidateUnattendCommand = new AsyncCommand(ValidateUnattendAsync); ApplyUnattendCommand = new AsyncCommand(ApplyUnattendAsync); PrepareMediaCommand = new AsyncCommand(PrepareMediaAsync); BuildIsoCommand = new AsyncCommand(BuildIsoAsync);
     }
     public System.Collections.ObjectModel.ObservableCollection<CustomizationProfile> Profiles { get; } = [];
     public string IsoPath { get => _isoPath; set => Set(ref _isoPath, value); }
@@ -58,6 +59,7 @@ public sealed class BuilderViewModel : ObservableObject
     public string ToolSummary => string.Join("    ·    ", ToolDetector.Detect().Select(t => $"{t.Name}: {(t.Available ? "disponível" : "não encontrado")}"));
     public ICommand InspectIsoCommand { get; }
     public ICommand ValidateProfileCommand { get; }
+    public ICommand ApplyProfileCommand { get; }
     public ICommand DryRunCommand { get; }
     public ICommand GenerateUnattendCommand { get; }
     public ICommand ValidateUnattendCommand { get; }
@@ -97,9 +99,25 @@ public sealed class BuilderViewModel : ObservableObject
     {
         if (SelectedProfile is null) { Status = "Selecione um perfil primeiro."; return; }
         var watch = System.Diagnostics.Stopwatch.StartNew();
-        var issues = ProfileValidator.Validate(SelectedProfile);
+        var issues = ProfileCustomizationService.ValidateProfile(SelectedProfile);
         Status = issues.Count == 0 ? $"O perfil '{SelectedProfile.Name}' é válido." : string.Join(Environment.NewLine, issues.Select(i => $"{i.Code}: {MensagemPt(i.Message)}"));
         await LogAsync("profile-validate", watch, issues.Count == 0 ? "success" : "failed", issues.Count == 0 ? null : "profile.invalid");
+    }
+
+    private async Task ApplyProfileAsync()
+    {
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        try
+        {
+            if (SelectedProfile is null) throw new InvalidOperationException("Selecione um perfil primeiro.");
+            if (string.IsNullOrWhiteSpace(MediaDirectory)) throw new DirectoryNotFoundException("Prepare ou selecione uma cópia isolada da mídia primeiro.");
+            var result = await _profileCustomization.ApplyAsync(SelectedProfile, MediaDirectory);
+            AnswerFilePath = result.FilePath;
+            Report = $"Configurações do perfil aplicadas à cópia da mídia.\nArquivo: {result.FilePath}\nConfigurações: {(SelectedProfile.Settings.Length == 0 ? "padrões PT-BR seguros" : string.Join(", ", SelectedProfile.Settings))}\nSHA-256: {result.Sha256}\n\nNenhum aplicativo foi removido e a mídia original não foi alterada.";
+            Status = "Configurações catalogadas aplicadas como XML de instalação autônoma validado.";
+            await LogAsync("profile-apply", watch, "success", null);
+        }
+        catch (Exception ex) { Status = "Falha ao aplicar perfil: " + MensagemPt(ex.Message); await LogAsync("profile-apply", watch, "failed", ex.GetType().Name); }
     }
 
     private async Task RunDryRunAsync()

@@ -1,6 +1,9 @@
 # Histórico de alterações
 
 ## 0.4.0 — fluxo de mídia e imagem (2026-12-20)
+- Adicionado catálogo validado de configurações de perfil para idioma, região, teclado, fuso, nome e arquitetura; aplicação por CLI e interface gera `autounattend.xml` seguro na cópia preparada.
+- Compactados os botões e textos auxiliares; campos de nome e arquitetura reorganizados em colunas proporcionais após inspeção visual em 1360×768.
+- Perfis agora validam valores do catálogo com as mesmas regras do gerador de XML; entradas desconhecidas, duplicadas ou inválidas são bloqueadas antes de gravar.
 - Proteções obrigatórias ampliadas para Firewall, Secure Boot e dependências de aplicativos modernos, com testes para rejeitar tentativas por nomes exatos em PT-BR ou inglês.
 - Ampliada a cobertura do Dry Run: saída CLI exibe listas solicitadas e proteções; validação bloqueia nomes exatos PT-BR de componentes essenciais.
 - Dry Run agora detalha aplicativos/configurações solicitados e componentes protegidos do produto/perfil; bloqueios por componentes protegidos aceitam também os nomes PT-BR e continuam usando correspondência exata.

@@ -12,7 +12,8 @@ public class ProfileValidationTests
     [Fact] public void RejectsProtectedComponentRemoval() { var p = new CustomizationProfile("bad", "Inválido", 1, "", "SEGURO", ["Windows Defender"], [], []); Assert.Contains(ProfileValidator.Validate(p), x => x.Code == "profile.protected"); }
     [Fact] public void RejectsLocalizedProtectedComponentRemoval() { var p = new CustomizationProfile("bad", "Inválido", 1, "", "SEGURO", ["Drivers essenciais"], [], []); Assert.Contains(ProfileValidator.Validate(p), x => x.Code == "profile.protected"); }
     [Fact] public void RejectsSecurityAndSecureBootChangesByExactName() { var firewall = new CustomizationProfile("bad", "Inválido", 1, "", "SEGURO", ["Firewall do Windows"], [], []); var secureBoot = firewall with { Applications = ["Secure Boot"] }; Assert.Contains(ProfileValidator.Validate(firewall), x => x.Code == "profile.protected"); Assert.Contains(ProfileValidator.Validate(secureBoot), x => x.Code == "profile.protected"); }
-    [Fact] public void RejectsUncataloguedApplicationsAndSettings() { var p = new CustomizationProfile("bad", "Inválido", 1, "", "SEGURO", ["Contoso.App"], ["DisablePrivacy"], []); Assert.Contains(ProfileValidator.Validate(p), x => x.Code == "profile.catalog-unavailable"); Assert.Contains(ProfileValidator.Validate(p), x => x.Code == "profile.settings-unavailable"); }
+    [Fact] public void AcceptsCataloguedLocaleSettingsAndRejectsUnknownDuplicateAndInvalidValues() { var p = new CustomizationProfile("locale", "Idioma", 1, "", "SEGURO", [], ["Idioma=pt-BR", "Região=pt-BR", "Teclado=0416:00000416", "FusoHorário=E. South America Standard Time", "Arquitetura=x64"], []); Assert.Empty(ProfileCustomizationService.ValidateProfile(p)); var unknown = p with { Settings = ["DisablePrivacy=true"] }; Assert.Contains(ProfileCustomizationService.ValidateProfile(unknown), x => x.Code == "profile.setting-unsupported"); var duplicate = p with { Settings = ["Idioma=pt-BR", "idioma=en-US"] }; Assert.Contains(ProfileCustomizationService.ValidateProfile(duplicate), x => x.Code == "profile.setting-duplicate"); var invalidValue = p with { Settings = ["Idioma=xx-INVALID"] }; Assert.Contains(ProfileCustomizationService.ValidateProfile(invalidValue), x => x.Code == "profile.setting-value"); }
+    [Fact] public void RejectsUncataloguedApplications() { var p = new CustomizationProfile("bad", "Inválido", 1, "", "SEGURO", ["Contoso.App"], [], []); Assert.Contains(ProfileValidator.Validate(p), x => x.Code == "profile.catalog-unavailable"); }
     [Fact] public void RejectsUnknownRiskAndUnsafeId() { var p = new CustomizationProfile("../bad", "Bad", 0, "", "UNKNOWN", [], [], []); Assert.True(ProfileValidator.Validate(p).Count >= 3); }
     [Fact] public async Task DryRunDoesNotProceedForMissingInputs() { var p = new CustomizationProfile("safe", "Seguro", 1, "", "SEGURO", [], [], []); Assert.False((await new DryRunService().PlanAsync(p, null, null)).CanProceed); }
     [Fact] public async Task DryRunListsRequestedChangesAndRequiredProtections()
@@ -27,7 +28,7 @@ public class ProfileValidationTests
             Assert.Contains("Microsoft Defender", report.ProtectedComponents); Assert.Contains("Drivers essenciais", report.ProtectedComponents);
             Assert.Contains("Firewall do Windows", report.ProtectedComponents); Assert.Contains("Inicialização segura (Secure Boot)", report.ProtectedComponents);
             Assert.Contains("Proteção definida no perfil", report.ProtectedComponents); Assert.Contains(report.Issues, x => x.Code == "profile.catalog-unavailable");
-            Assert.Contains(report.Issues, x => x.Code == "profile.settings-unavailable");
+            Assert.Contains(report.Issues, x => x.Code == "profile.setting-format");
         }
         finally { Directory.Delete(directory, true); }
     }
@@ -86,6 +87,38 @@ public class UnattendTests
             await Assert.ThrowsAsync<IOException>(() => service.ApplyAsync(prepared.MediaRoot, answer));
         }
         finally { Directory.Delete(root, true); }
+    }
+}
+
+public class ProfileCustomizationTests
+{
+    [Fact] public async Task AppliesCataloguedProfileSettingsAsValidatedAutounattendToMedia()
+    {
+        var workspace = Path.Combine(Path.GetTempPath(), $"ynix-profile-work-{Guid.NewGuid():N}"); var root = Path.Combine(workspace, "midia"); Directory.CreateDirectory(root);
+        try
+        {
+            await File.WriteAllTextAsync(Path.Combine(root, ".ynixos-workspace.json"), JsonSerializer.Serialize(new IsoWorkspaceManifest(1, "origem.iso", new string('A', 64), DateTimeOffset.UtcNow, "preparada")));
+            var profile = new CustomizationProfile("ptbr", "Português do Brasil", 1, "", "SEGURO", [], ["Idioma=pt-BR", "Região=pt-BR", "Teclado=0416:00000416", "FusoHorário=E. South America Standard Time", "NomeComputador=YNIX-TESTE", "Arquitetura=x64"], []);
+            var service = new ProfileCustomizationService(media: new UnattendMediaService(workspaceRoot: workspace));
+            var applied = await service.ApplyAsync(profile, root);
+            var xml = await File.ReadAllTextAsync(applied.FilePath);
+            Assert.Contains("pt-BR", xml); Assert.Contains("0416:00000416", xml); Assert.Contains("E. South America Standard Time", xml); Assert.Contains("YNIX-TESTE", xml);
+            Assert.True(new UnattendService().Validate(xml).IsValid); Assert.Equal(64, applied.Sha256.Length);
+            await Assert.ThrowsAsync<IOException>(() => service.ApplyAsync(profile, root));
+        }
+        finally { Directory.Delete(workspace, true); }
+    }
+    [Fact] public async Task RejectsInvalidCatalogValuesBeforeChangingMedia()
+    {
+        var workspace = Path.Combine(Path.GetTempPath(), $"ynix-profile-invalid-{Guid.NewGuid():N}"); var root = Path.Combine(workspace, "midia"); Directory.CreateDirectory(root);
+        try
+        {
+            await File.WriteAllTextAsync(Path.Combine(root, ".ynixos-workspace.json"), JsonSerializer.Serialize(new IsoWorkspaceManifest(1, "origem.iso", new string('A', 64), DateTimeOffset.UtcNow, "preparada")));
+            var profile = new CustomizationProfile("bad", "Inválido", 1, "", "SEGURO", [], ["Idioma=xx-INVALID"], []);
+            await Assert.ThrowsAsync<InvalidDataException>(() => new ProfileCustomizationService(media: new UnattendMediaService(workspaceRoot: workspace)).ApplyAsync(profile, root));
+            Assert.False(File.Exists(Path.Combine(root, "autounattend.xml")));
+        }
+        finally { Directory.Delete(workspace, true); }
     }
 }
 public class StructuredLogTests

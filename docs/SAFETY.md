@@ -8,6 +8,8 @@ A preparação da mídia cria uma cópia dentro da pasta de trabalho gerenciada;
 
 A manutenção DISM exige elevação e trabalha numa cópia privada em disco local. O programa bloqueia uma pasta de trabalho na mesma unidade removível da imagem de origem. Um ESD é exportado para WIM antes de montar; cada sessão grava manifesto e pode ser confirmada com verificação de integridade ou descartada. A recuperação consulta o inventário real de imagens montadas e exige correspondência exata dos caminhos. Os testes usam executores simulados; não foi feita montagem real. O ESD x64 do pendrive foi consultado em modo somente leitura e suas quatro edições foram identificadas.
 
+Perfis aceitam somente idioma, região, teclado, fuso horário, nome do computador e arquitetura do XML autônomo. Os valores passam pela validação do gerador antes de qualquer escrita. O XML é aplicado à cópia gerenciada sem sobrescrita. Aplicativos e remoções permanecem bloqueados enquanto não houver catálogo por versão/edição validado.
+
 A reconstrução verifica arquivos de inicialização BIOS/UEFI, cria uma ISO temporária e só move para o destino após inspeção estrutural. Isso não prova que a mídia inicializa. `oscdimg` não está instalado e nenhum ISO real foi reconstruído ou validado neste ambiente. A matriz completa de compatibilidade por edição/build ainda não existe.
 
 Use apenas mídia autorizada, preserve a origem e escolha outro destino. Defender, Firewall, Secure Boot, manutenção, atualizações, licenciamento e componentes críticos do shell devem permanecer protegidos. Não execute builds de imagem em sistemas de produção.

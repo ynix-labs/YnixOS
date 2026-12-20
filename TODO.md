@@ -14,7 +14,7 @@
 - [x] Reconstrutor de ISO com argumentos BIOS/UEFI, validação estrutural temporária, hash e publicação sem sobrescrita.
 - [x] Comando `validar-iso` verifica a estrutura final, edições e presença de inicialização BIOS/UEFI.
 - [x] Interface responsiva em PT-BR; documentação de uso e segurança.
-- [x] Compilação sem avisos/erros e 33 testes automatizados aprovados (última execução: 20/12/2026).
+- [x] Compilação sem avisos/erros e 36 testes automatizados aprovados (última execução: 20/12/2026).
 - [ ] Testar inspeção e preparação com uma ISO real.
 - [ ] Executar montagem/confirmação/descarte usando DISM real numa cópia de laboratório.
 - [ ] Instalar/detectar Windows ADK e reconstruir ISO real com `oscdimg`.
@@ -23,7 +23,7 @@
 
 ## P1 — personalizações
 - [ ] Catálogo revisado de AppX, recursos e capabilities com regras de compatibilidade/proteção.
-- [ ] Aplicar personalizações suportadas à imagem montada e verificar seus efeitos.
+- [x] Aplicar configurações suportadas de idioma, região, teclado, fuso, nome e arquitetura via XML autônomo validado na cópia da mídia; remoção de aplicativos ainda bloqueada até existir catálogo compatível.
 - [ ] Transação de registro offline, backups e reversão.
 - [ ] Matriz Windows por edição/build/arquitetura e documentação de suporte.
 

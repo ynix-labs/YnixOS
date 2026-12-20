@@ -46,6 +46,7 @@ public static class YnixServiceCollectionExtensions
         services.AddSingleton<UnattendService>();
         services.AddSingleton<UnattendFileService>();
         services.AddSingleton(sp => new UnattendMediaService(sp.GetRequiredService<UnattendService>(), workspace));
+        services.AddSingleton<ProfileCustomizationService>();
         services.AddSingleton(sp => new IsoWorkspaceService(workspace, sp.GetRequiredService<IIsoMediaProvider>(), sp.GetRequiredService<ILogger<IsoWorkspaceService>>()));
         services.AddSingleton(sp => new IsoBuildService(sp.GetRequiredService<IOscdimgRunner>(), sp.GetRequiredService<IFinalIsoInspector>(), workspaceRoot: workspace, logger: sp.GetRequiredService<ILogger<IsoBuildService>>()));
         services.AddSingleton(sp => new ImageMountService(sp.GetRequiredService<IDismCommandRunner>(), sp.GetRequiredService<IAdministratorProbe>(), sp.GetRequiredService<IDismImageInspector>(), sp.GetRequiredService<ILogger<ImageMountService>>()));

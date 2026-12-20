@@ -14,7 +14,7 @@ public sealed class ProfileService
         try { full = Path.GetFullPath(path); }
         catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException) { return (null, [new("profile.path", "O caminho do perfil é inválido: " + ex.Message)]); }
         if (!File.Exists(full)) return (null, [new("profile.missing", "O arquivo do perfil não foi encontrado.")]);
-        try { await using var file = File.OpenRead(full); var p = await JsonSerializer.DeserializeAsync<CustomizationProfile>(file, Options, cancellationToken); return (p, ProfileValidator.Validate(p)); }
+        try { await using var file = File.OpenRead(full); var p = await JsonSerializer.DeserializeAsync<CustomizationProfile>(file, Options, cancellationToken); return (p, ProfileCustomizationService.ValidateProfile(p)); }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException) { return (null, [new("profile.read", ex.Message)]); }
     }
 }

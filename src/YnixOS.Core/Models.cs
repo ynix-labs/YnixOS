@@ -9,6 +9,7 @@ public sealed record DryRunReport(string ProfileId, DateTimeOffset CreatedAt, IR
 
 public static class ProfileValidator
 {
+    public static IReadOnlySet<string> SupportedSettingNames { get; } = new HashSet<string>(["Idioma", "Região", "Teclado", "FusoHorário", "NomeComputador", "Arquitetura"], StringComparer.OrdinalIgnoreCase);
     public static IReadOnlyList<string> RequiredProtectedComponents { get; } = ["Microsoft Defender", "Firewall do Windows", "Inicialização segura (Secure Boot)", "Windows Update", "Instalador do Windows", "Microsoft Store", "Componentes de rede", "Componentes de inicialização", "Drivers essenciais", "Pilha de manutenção do Windows", "Infraestrutura de atualização", "Interface do Windows", "Dependências de aplicativos modernos"];
     private static readonly HashSet<string> Protected = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -29,7 +30,19 @@ public static class ProfileValidator
         if (p.Applications is null || p.Settings is null || p.ProtectedComponents is null) issues.Add(new("profile.collections", "As listas do perfil precisam estar presentes."));
         if (p.Applications?.Any(x => Protected.Contains(x)) == true) issues.Add(new("profile.protected", "O perfil solicita remover um componente protegido."));
         if (p.Applications is { Length: > 0 } && !issues.Any(x => x.Code == "profile.protected")) issues.Add(new("profile.catalog-unavailable", "As alterações de aplicativos não podem ser executadas: o catálogo de componentes revisado ainda não foi implementado."));
-        if (p.Settings is { Length: > 0 }) issues.Add(new("profile.settings-unavailable", "As alterações de registro e configurações ainda não podem ser executadas."));
+        if (p.Settings is not null)
+        {
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var setting in p.Settings)
+            {
+                var separator = setting?.IndexOf('=') ?? -1;
+                var name = separator > 0 ? setting![..separator].Trim() : string.Empty;
+                var value = separator >= 0 && separator < setting!.Length - 1 ? setting[(separator + 1)..].Trim() : string.Empty;
+                if (separator <= 0 || string.IsNullOrWhiteSpace(value)) { issues.Add(new("profile.setting-format", $"A configuração '{setting}' deve usar o formato Nome=Valor.")); continue; }
+                if (!SupportedSettingNames.Contains(name)) { issues.Add(new("profile.setting-unsupported", $"A configuração '{name}' não pertence ao catálogo suportado.")); continue; }
+                if (!seen.Add(name)) issues.Add(new("profile.setting-duplicate", $"A configuração '{name}' aparece mais de uma vez."));
+            }
+        }
         return issues;
     }
 

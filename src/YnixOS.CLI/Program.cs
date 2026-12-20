@@ -18,7 +18,7 @@ try
 {
     if (argsList.Count == 0 || argsList[0] is "help" or "ajuda" or "--help" or "-h")
     {
-        Console.WriteLine("YnixOS Builder · interface de linha de comando\n  ferramentas\n  analisar-iso <origem.iso> (monta temporariamente somente para leitura)\n  validar-iso <arquivo.iso> (confere estrutura, edições e inicialização)\n  imagem-info <install.wim|install.esd> (consulta índices com DISM)\n  perfil validar <perfil.json>\n  simular <perfil.json> <origem.iso> <destino.iso>\n  midia preparar <origem.iso> (cria uma cópia isolada nos dados locais do usuário)\n  midia gerar-iso <pasta-da-mídia-preparada> <novo-destino.iso>\n  imagem preparar <install.wim|install.esd> <índice> <pasta-de-trabalho> (exige terminal elevado)\n  imagem finalizar <pasta-da-sessão> confirmar|descartar (exige terminal elevado)\n  autonomo validar <arquivo.xml>\n  autonomo gerar <novo-arquivo.xml> <idioma> <região> <teclado-hex> <fuso-horário> <nome-computador|-> <x64|arm64>\n  autonomo aplicar <arquivo.xml> <pasta-da-mídia-preparada>\n  logs exportar <novo-arquivo.zip>\n\nOs nomes em inglês continuam aceitos como aliases por compatibilidade.");
+        Console.WriteLine("YnixOS Builder · interface de linha de comando\n  ferramentas\n  analisar-iso <origem.iso> (monta temporariamente somente para leitura)\n  validar-iso <arquivo.iso> (confere estrutura, edições e inicialização)\n  imagem-info <install.wim|install.esd> (consulta índices com DISM)\n  perfil validar <perfil.json>\n  perfil aplicar <perfil.json> <pasta-da-mídia-preparada> (gera e valida autounattend.xml com configurações catalogadas)\n  simular <perfil.json> <origem.iso> <destino.iso>\n  midia preparar <origem.iso> (cria uma cópia isolada nos dados locais do usuário)\n  midia gerar-iso <pasta-da-mídia-preparada> <novo-destino.iso>\n  imagem preparar <install.wim|install.esd> <índice> <pasta-de-trabalho> (exige terminal elevado)\n  imagem finalizar <pasta-da-sessão> confirmar|descartar (exige terminal elevado)\n  autonomo validar <arquivo.xml>\n  autonomo gerar <novo-arquivo.xml> <idioma> <região> <teclado-hex> <fuso-horário> <nome-computador|-> <x64|arm64>\n  autonomo aplicar <arquivo.xml> <pasta-da-mídia-preparada>\n  logs exportar <novo-arquivo.zip>\n\nOs nomes em inglês continuam aceitos como aliases por compatibilidade.");
         return;
     }
     switch (argsList[0].ToLowerInvariant())
@@ -70,6 +70,13 @@ try
             var loaded = await serviceProvider.GetRequiredService<ProfileService>().LoadAsync(argsList[2]);
             Console.WriteLine(JsonSerializer.Serialize(new { Perfil = loaded.Profile is null ? null : new { Identificador = loaded.Profile.Id, Nome = loaded.Profile.Name, Versao = loaded.Profile.Version, Descricao = loaded.Profile.Description, Risco = RiscoPt(loaded.Profile.RiskLevel), Aplicativos = loaded.Profile.Applications, Configuracoes = loaded.Profile.Settings, ComponentesProtegidos = loaded.Profile.ProtectedComponents.Select(ComponentePt) }, Problemas = loaded.Issues.Select(i => new { Codigo = i.Code, Mensagem = i.Message }) }, json));
             if (loaded.Profile is null || loaded.Issues.Count > 0) Environment.ExitCode = 2;
+            break;
+        case "perfil" when argsList.Count == 4 && argsList[1] is "aplicar":
+        case "profile" when argsList.Count == 4 && argsList[1] is "apply":
+            var profileToApply = await serviceProvider.GetRequiredService<ProfileService>().LoadAsync(argsList[2]);
+            if (profileToApply.Profile is null || profileToApply.Issues.Count > 0) { Console.WriteLine(JsonSerializer.Serialize(new { Problemas = profileToApply.Issues.Select(i => new { Codigo = i.Code, Mensagem = i.Message }) }, json)); Environment.ExitCode = 2; break; }
+            var appliedProfile = await serviceProvider.GetRequiredService<ProfileCustomizationService>().ApplyAsync(profileToApply.Profile, argsList[3]);
+            Console.WriteLine(JsonSerializer.Serialize(new { Arquivo = appliedProfile.FilePath, TamanhoBytes = appliedProfile.SizeBytes, Sha256 = appliedProfile.Sha256, ConfiguracoesAplicadas = profileToApply.Profile.Settings }, json));
             break;
         case "simular" when argsList.Count == 4:
         case "dry-run" when argsList.Count == 4:
