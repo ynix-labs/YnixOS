@@ -5,7 +5,10 @@
 - Adicionado ciclo DISM com cópia de trabalho, exportação de ESD para WIM, confirmação/descarte e recuperação registrada.
 - CLI e interface ligadas aos serviços registrados por injeção de dependência; textos de operação mantidos em português do Brasil.
 - Atualizados guia, segurança e estado da sessão para distinguir fluxos implementados de validações ainda não feitas em mídia real.
-- Build sem avisos/erros e 24 testes automatizados aprovados; testes de sistema usam executores simulados. ISO real, `oscdimg` e inicialização em VM continuam pendentes.
+- Adicionado `validar-iso` para conferir estrutura, edições e inicialização; o reconstrutor não publica ISO reprovada. Traduzidos campos de risco e componentes protegidos na saída do CLI.
+- Perfis novos agora usam níveis de risco em português; valores antigos em inglês continuam aceitos para compatibilidade. A simulação também traduz os nomes das etapas.
+- Verificados no CLI os fluxos de gerar/validar XML e exportar logs.
+- Build sem avisos/erros e 26 testes automatizados aprovados; testes de sistema usam executores simulados. ISO real, `oscdimg` e inicialização em VM continuam pendentes.
 
 ## 0.3.0 — ajustes de interface e idioma (2026-12-20)
 - Interface, mensagens e documentação convertidas para português do Brasil.

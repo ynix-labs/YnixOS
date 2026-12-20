@@ -38,7 +38,9 @@ public sealed class FinalIsoInspector : IFinalIsoInspector
     public async Task<IsoBuildValidationResult> ValidateAsync(string isoPath, CancellationToken cancellationToken = default)
     {
         var details = await new IsoInspectionService().InspectAsync(isoPath, cancellationToken: cancellationToken);
-        return new(true, details.SizeBytes, details.Sha256, details.HasBiosBoot, details.HasUefiBoot, details.Image.Editions.Select(x => x.Name).ToArray());
+        var editions = details.Image.Editions.Select(x => x.Name).ToArray();
+        var valid = details.SizeBytes > 0 && editions.Length > 0 && (details.HasBiosBoot || details.HasUefiBoot);
+        return new(valid, details.SizeBytes, details.Sha256, details.HasBiosBoot, details.HasUefiBoot, editions);
     }
 }
 

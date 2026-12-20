@@ -18,7 +18,7 @@ try
 {
     if (argsList.Count == 0 || argsList[0] is "help" or "ajuda" or "--help" or "-h")
     {
-        Console.WriteLine("YnixOS Builder · interface de linha de comando\n  ferramentas\n  analisar-iso <origem.iso> (monta temporariamente somente para leitura)\n  imagem-info <install.wim|install.esd> (consulta índices com DISM)\n  perfil validar <perfil.json>\n  simular <perfil.json> <origem.iso> <destino.iso>\n  midia preparar <origem.iso> (cria uma cópia isolada em AppData)\n  midia gerar-iso <pasta-da-mídia-preparada> <novo-destino.iso>\n  imagem preparar <install.wim|install.esd> <índice> <pasta-de-trabalho> (exige terminal elevado)\n  imagem finalizar <pasta-da-sessão> confirmar|descartar (exige terminal elevado)\n  autonomo validar <arquivo.xml>\n  autonomo gerar <novo-arquivo.xml> <idioma> <região> <teclado-hex> <fuso-horário> <nome-computador|-> <x64|arm64>\n  autonomo aplicar <arquivo.xml> <pasta-da-mídia-preparada>\n  logs exportar <novo-arquivo.zip>\n\nOs nomes em inglês (tools, inspect, image-info, profile, dry-run e unattend) continuam aceitos como aliases.");
+        Console.WriteLine("YnixOS Builder · interface de linha de comando\n  ferramentas\n  analisar-iso <origem.iso> (monta temporariamente somente para leitura)\n  validar-iso <arquivo.iso> (confere estrutura, edições e inicialização)\n  imagem-info <install.wim|install.esd> (consulta índices com DISM)\n  perfil validar <perfil.json>\n  simular <perfil.json> <origem.iso> <destino.iso>\n  midia preparar <origem.iso> (cria uma cópia isolada nos dados locais do usuário)\n  midia gerar-iso <pasta-da-mídia-preparada> <novo-destino.iso>\n  imagem preparar <install.wim|install.esd> <índice> <pasta-de-trabalho> (exige terminal elevado)\n  imagem finalizar <pasta-da-sessão> confirmar|descartar (exige terminal elevado)\n  autonomo validar <arquivo.xml>\n  autonomo gerar <novo-arquivo.xml> <idioma> <região> <teclado-hex> <fuso-horário> <nome-computador|-> <x64|arm64>\n  autonomo aplicar <arquivo.xml> <pasta-da-mídia-preparada>\n  logs exportar <novo-arquivo.zip>\n\nOs nomes em inglês continuam aceitos como aliases por compatibilidade.");
         return;
     }
     switch (argsList[0].ToLowerInvariant())
@@ -34,6 +34,11 @@ try
         case "image-info" when argsList.Count == 2:
             var image = await serviceProvider.GetRequiredService<IDismImageInspector>().InspectAsync(argsList[1]);
             Console.WriteLine(JsonSerializer.Serialize(new { Caminho = image.Path, Formato = image.Format, Edicoes = image.Editions.Select(ed => new { Indice = ed.Index, Nome = ed.Name, Descricao = ed.Description, TamanhoBytes = ed.SizeBytes, Arquitetura = ed.Architecture, Edicao = ed.Edition, Versao = ed.Version }) }, json));
+            break;
+        case "validar-iso" when argsList.Count == 2:
+            var finalIso = await serviceProvider.GetRequiredService<IFinalIsoInspector>().ValidateAsync(argsList[1]);
+            Console.WriteLine(JsonSerializer.Serialize(new { Valida = finalIso.Valid, TamanhoBytes = finalIso.SizeBytes, Sha256 = finalIso.Sha256, InicializacaoBios = finalIso.HasBiosBoot, InicializacaoUefi = finalIso.HasUefiBoot, Edicoes = finalIso.Editions }, json));
+            if (!finalIso.Valid) Environment.ExitCode = 2;
             break;
         case "midia" when argsList.Count == 3 && (argsList[1] is "preparar" or "prepare"):
         case "media" when argsList.Count == 3 && (argsList[1] is "preparar" or "prepare"):
@@ -63,7 +68,7 @@ try
         case "perfil" when argsList.Count == 3 && (argsList[1] is "validar" or "validate"):
         case "profile" when argsList.Count == 3 && (argsList[1] is "validar" or "validate"):
             var loaded = await serviceProvider.GetRequiredService<ProfileService>().LoadAsync(argsList[2]);
-            Console.WriteLine(JsonSerializer.Serialize(new { Perfil = loaded.Profile is null ? null : new { Identificador = loaded.Profile.Id, Nome = loaded.Profile.Name, Versao = loaded.Profile.Version, Descricao = loaded.Profile.Description, Risco = loaded.Profile.RiskLevel, Aplicativos = loaded.Profile.Applications, Configuracoes = loaded.Profile.Settings, ComponentesProtegidos = loaded.Profile.ProtectedComponents }, Problemas = loaded.Issues.Select(i => new { Codigo = i.Code, Mensagem = i.Message }) }, json));
+            Console.WriteLine(JsonSerializer.Serialize(new { Perfil = loaded.Profile is null ? null : new { Identificador = loaded.Profile.Id, Nome = loaded.Profile.Name, Versao = loaded.Profile.Version, Descricao = loaded.Profile.Description, Risco = RiscoPt(loaded.Profile.RiskLevel), Aplicativos = loaded.Profile.Applications, Configuracoes = loaded.Profile.Settings, ComponentesProtegidos = loaded.Profile.ProtectedComponents.Select(ComponentePt) }, Problemas = loaded.Issues.Select(i => new { Codigo = i.Code, Mensagem = i.Message }) }, json));
             if (loaded.Profile is null || loaded.Issues.Count > 0) Environment.ExitCode = 2;
             break;
         case "simular" when argsList.Count == 4:
@@ -71,7 +76,7 @@ try
             var p = await serviceProvider.GetRequiredService<ProfileService>().LoadAsync(argsList[1]);
             if (p.Profile is null || p.Issues.Count > 0) { Console.WriteLine(JsonSerializer.Serialize(new { Problemas = p.Issues }, json)); Environment.ExitCode = 2; break; }
             var report = await serviceProvider.GetRequiredService<DryRunService>().PlanAsync(p.Profile, argsList[2], argsList[3]);
-            Console.WriteLine(JsonSerializer.Serialize(new { Perfil = report.ProfileId, CriadoEmUtc = report.CreatedAt, PodeProsseguir = report.CanProceed, Operacoes = report.Operations.Select(op => new { op.Id, Descricao = op.Description, Risco = op.Risk, Destrutiva = op.Destructive }), Bloqueios = report.Issues }, json));
+            Console.WriteLine(JsonSerializer.Serialize(new { Perfil = report.ProfileId, CriadoEmUtc = report.CreatedAt, PodeProsseguir = report.CanProceed, Operacoes = report.Operations.Select(op => new { Operacao = OperacaoPt(op.Id), Descricao = op.Description, Risco = RiscoPt(op.Risk), Destrutiva = op.Destructive }), Bloqueios = report.Issues }, json));
             if (!report.CanProceed) Environment.ExitCode = 2;
             break;
         case "autonomo" when argsList.Count == 3 && (argsList[1] is "validar" or "validate"):
@@ -95,8 +100,37 @@ try
     timer.Stop();
     await logger.WriteAsync(new(DateTimeOffset.UtcNow, buildId, "cli", command, Environment.ExitCode, timer.ElapsedMilliseconds, Environment.ExitCode == 0 ? "success" : "failed", Environment.ExitCode == 0 ? null : "cli.nonzero", []));
 }
+
 catch (Exception ex)
 {
     timer.Stop(); Console.Error.WriteLine($"A operação falhou: {ex.Message}"); Environment.ExitCode = 1;
     try { await logger.WriteAsync(new(DateTimeOffset.UtcNow, buildId, "cli", command, 1, timer.ElapsedMilliseconds, "failed", ex.GetType().Name, [])); } catch { Console.Error.WriteLine("Não foi possível gravar o log da operação."); }
 }
+
+static string RiscoPt(string risco) => risco.ToUpperInvariant() switch
+{
+    "SAFE" => "SEGURO",
+    "ADVANCED" => "AVANÇADO",
+    "EXPERIMENTAL" => "EXPERIMENTAL",
+    _ => risco
+};
+
+static string ComponentePt(string componente) => componente switch
+{
+    "Windows Installer" => "Instalador do Windows",
+    "Network Components" => "Componentes de rede",
+    "Boot Components" => "Componentes de inicialização",
+    "Servicing Stack" => "Pilha de manutenção do Windows",
+    "Windows Shell" => "Shell do Windows",
+    _ => componente
+};
+
+static string OperacaoPt(string operacao) => operacao switch
+{
+    "inspect" => "analisar",
+    "extract" => "preparar-copia",
+    "mount" => "montar-imagem",
+    "customize" => "personalizar",
+    "rebuild" => "reconstruir-iso",
+    _ => operacao
+};

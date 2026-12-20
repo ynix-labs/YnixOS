@@ -17,12 +17,24 @@ public static class ProfileValidator
         if (string.IsNullOrWhiteSpace(p.Id) || p.Id.Length > 80 || p.Id.Any(c => !(char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '.'))) issues.Add(new("profile.id", "O identificador deve usar letras, números, ponto, sublinhado ou hífen (máximo de 80 caracteres)."));
         if (string.IsNullOrWhiteSpace(p.Name)) issues.Add(new("profile.name", "O nome do perfil é obrigatório."));
         if (p.Version < 1) issues.Add(new("profile.version", "A versão do perfil deve ser maior que zero."));
-        if (!Enum.TryParse<RiskLevel>(p.RiskLevel, true, out _)) issues.Add(new("profile.risk", "O nível de risco deve ser SAFE, ADVANCED ou EXPERIMENTAL."));
+        if (!TryParseRisk(p.RiskLevel, out _)) issues.Add(new("profile.risk", "O nível de risco deve ser SEGURO, AVANÇADO ou EXPERIMENTAL."));
         if (p.Applications is null || p.Settings is null || p.ProtectedComponents is null) issues.Add(new("profile.collections", "As listas do perfil precisam estar presentes."));
         if (p.Applications?.Any(x => Protected.Contains(x)) == true) issues.Add(new("profile.protected", "O perfil solicita remover um componente protegido."));
         if (p.Applications is { Length: > 0 } && !issues.Any(x => x.Code == "profile.protected")) issues.Add(new("profile.catalog-unavailable", "As alterações de aplicativos não podem ser executadas: o catálogo de componentes revisado ainda não foi implementado."));
         if (p.Settings is { Length: > 0 }) issues.Add(new("profile.settings-unavailable", "As alterações de registro e configurações ainda não podem ser executadas."));
         return issues;
+    }
+
+    private static bool TryParseRisk(string? value, out RiskLevel risk)
+    {
+        risk = value?.Trim().ToUpperInvariant() switch
+        {
+            "SEGURO" or "SAFE" => RiskLevel.Safe,
+            "AVANÇADO" or "ADVANCED" => RiskLevel.Advanced,
+            "EXPERIMENTAL" => RiskLevel.Experimental,
+            _ => (RiskLevel)(-1)
+        };
+        return Enum.IsDefined(risk);
     }
 }
 

@@ -7,4 +7,4 @@
 - **Falha de metadados WIM/ESD:** confira se o arquivo é uma imagem válida e se o DISM está disponível. O DISM retornou erro 740 ao consultar o pendrive atual sem elevação.
 - **Compatibilidade de XML:** a validação estrutural não garante que o Windows Setup aceitará o arquivo. Windows SIM e validação por compilação ainda estão pendentes.
 - **Perfil bloqueado:** entradas de aplicativos/configurações são recusadas porque os catálogos e operações não existem ainda.
-- **Logs:** gravados em `%LOCALAPPDATA%\YnixOS Builder\logs`. Use `logs export <novo-arquivo.zip>` para exportar os arquivos retidos.
+- **Logs:** gravados em `%LOCALAPPDATA%\YnixOS Builder\logs`. Use `logs exportar <novo-arquivo.zip>` para exportar os arquivos retidos.

@@ -10,7 +10,7 @@ dotnet test YnixOS.slnx
 
 Inicie a interface com `dotnet run --project src/YnixOS.App`; consulte a ajuda da CLI com `dotnet run --project src/YnixOS.CLI -- ajuda`. Os comandos da CLI incluem `ferramentas`, `analisar-iso`, `imagem-info`, `perfil validar`, `simular`, `midia preparar`, `midia gerar-iso`, `imagem preparar`, `imagem finalizar`, `autonomo validar/gerar/aplicar` e `logs exportar`.
 
-`midia preparar <origem.iso>` monta a origem somente para leitura e copia os arquivos para uma pasta isolada gerenciada. `autonomo aplicar <workspace> <resposta.xml>` aceita somente uma cópia gerenciada com manifesto válido. `midia gerar-iso <workspace> <destino.iso>` valida a estrutura, cria o arquivo temporário com BIOS/UEFI e só publica a ISO depois da inspeção. Esse fluxo depende de `oscdimg.exe` do Windows ADK.
+`midia preparar <origem.iso>` monta a origem somente para leitura e copia os arquivos para uma pasta isolada gerenciada. `autonomo aplicar <workspace> <resposta.xml>` aceita somente uma cópia gerenciada com manifesto válido. `midia gerar-iso <workspace> <destino.iso>` valida a estrutura, cria o arquivo temporário com BIOS/UEFI e só publica a ISO depois da inspeção. `validar-iso <arquivo.iso>` repete a inspeção estrutural em uma ISO existente. A geração depende de `oscdimg.exe` do Windows ADK.
 
 O ciclo de imagem exige terminal elevado. `imagem preparar <arquivo.wim|arquivo.esd> <índice> <pasta-de-trabalho>` cria uma cópia de trabalho; para ESD, exporta o índice selecionado para WIM antes da montagem. `imagem finalizar <pasta-de-trabalho> confirmar|descartar` encerra a sessão. Se a CLI fechar inesperadamente, o manifesto da sessão permite recuperar o diretório com o mesmo comando. Nunca aponte a manutenção para a mídia original.
 

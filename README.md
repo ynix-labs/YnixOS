@@ -26,17 +26,18 @@ Windows 10/11 x64, SDK .NET 10 (10.0.404 usado nesta sessão), Windows PowerShel
 ```powershell
 dotnet build YnixOS.slnx
 dotnet test YnixOS.slnx
-dotnet run --project src/YnixOS.CLI -- tools
+dotnet run --project src/YnixOS.CLI -- ferramentas
 dotnet run --project src/YnixOS.CLI -- perfil validar profiles/gaming-lite.json
-dotnet run --project src/YnixOS.CLI -- dry-run profiles/gaming-lite.json origem.iso destino.iso
-dotnet run --project src/YnixOS.CLI -- inspect origem.iso
+dotnet run --project src/YnixOS.CLI -- simular profiles/gaming-lite.json origem.iso destino.iso
+dotnet run --project src/YnixOS.CLI -- analisar-iso origem.iso
+dotnet run --project src/YnixOS.CLI -- validar-iso resultado.iso
 dotnet run --project src/YnixOS.CLI -- imagem-info origem.esd
-dotnet run --project src/YnixOS.CLI -- unattend generate resposta.xml pt-BR pt-BR 0416:00000416 'E. South America Standard Time' LAB-PC x64
-dotnet run --project src/YnixOS.CLI -- unattend validate resposta.xml
-dotnet run --project src/YnixOS.CLI -- logs export logs.zip
+dotnet run --project src/YnixOS.CLI -- autonomo gerar resposta.xml pt-BR pt-BR 0416:00000416 'E. South America Standard Time' LAB-PC x64
+dotnet run --project src/YnixOS.CLI -- autonomo validar resposta.xml
+dotnet run --project src/YnixOS.CLI -- logs exportar logs.zip
 dotnet run --project src/YnixOS.App
 ```
 
-Os nomes dos comandos da CLI permanecem como palavras-chave técnicas. As mensagens, rótulos, perfis e documentação estão em português do Brasil. A validação de instalação autônoma verifica sintaxe XML, namespace e segurança de credenciais; ela não comprova compatibilidade com uma compilação específica do Windows. A exportação de logs cria um ZIP novo e não sobrescreve um arquivo existente.
+Os exemplos usam os comandos em português do Brasil. Aliases em inglês continuam disponíveis para compatibilidade. A validação de instalação autônoma verifica sintaxe XML, namespace e segurança de credenciais; ela não comprova compatibilidade com uma compilação específica do Windows. A exportação de logs cria um ZIP novo e não sobrescreve um arquivo existente.
 
 Consulte [docs/SAFETY.md](docs/SAFETY.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/PROFILES.md](docs/PROFILES.md) e [TODO.md](TODO.md).

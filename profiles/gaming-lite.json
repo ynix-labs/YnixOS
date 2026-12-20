@@ -3,7 +3,7 @@
   "name": "Jogos Leve",
   "version": 1,
   "description": "Ponto de partida conservador para jogos. Nenhuma remoção de aplicativos é selecionada por padrão.",
-  "riskLevel": "SAFE",
+  "riskLevel": "SEGURO",
   "applications": [],
   "settings": [],
   "protectedComponents": ["Windows Defender", "Windows Update", "Windows Installer", "Microsoft Store", "Network Components", "Boot Components", "Servicing Stack", "Windows Shell"]
