@@ -1,6 +1,7 @@
 # Histórico de alterações
 
 ## 0.4.0 — fluxo de mídia e imagem (2026-12-20)
+- Executado novamente o fluxo CLI `autonomo gerar` → `autonomo validar` com `pt-BR`, teclado ABNT2 e fuso horário brasileiro; o XML de laboratório passou sem problemas.
 - Extraída a geração de XML para serviço da Engine com validação antes da gravação, escrita atômica, nome único e hash SHA-256; adicionada cobertura automatizada dos valores PT-BR.
 - Adicionado formulário responsivo em PT-BR para gerar XML autônomo com idioma, região, teclado, fuso, nome opcional e arquitetura; o arquivo passa por validação estrutural antes de ser salvo. A janela agora inicia maximizada e pode ser restaurada.
 - Verificados em execução o Dry Run em amostra UDF (bloqueio correto pela ausência de `oscdimg`) e exportação dos logs CLI para ZIP; corrigida uma duplicação de espaço na mensagem de ferramenta ausente.
