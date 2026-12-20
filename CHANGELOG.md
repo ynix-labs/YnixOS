@@ -1,6 +1,7 @@
 # Histórico de alterações
 
 ## 0.4.0 — fluxo de mídia e imagem (2026-12-20)
+- Criados guias de perfis e contribuição em PT-BR, com esquema real, catálogo suportado, limites atuais e fluxo de testes.
 - Adicionado preparo de cópia gerenciada a partir de pasta de instalação do pendrive, com validação de `setup.exe`, imagem WIM/ESD e boot; CLI e WPF expõem o fluxo.
 - Copiada mídia x64 real do pendrive em laboratório local; SHA-256 de `install.esd` coincidiu com o original. CLI preparou a pasta e aplicou o perfil PT-BR, gerando o XML na cópia.
 - Acrescentado teste para impedir que o destino de preparação fique dentro da origem USB; build sem avisos/erros e 39 testes aprovados.

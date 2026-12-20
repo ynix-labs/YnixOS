@@ -30,6 +30,8 @@ O usuário informou que possui mídia Windows no `D:\`. A pasta x64 do pendrive 
 
 Ferramentas verificadas: DISM presente; `oscdimg` e plataformas `vmrun`, VirtualBox e QEMU não encontrados. Foram solicitadas confirmações separadas para ciclo real DISM elevado e instalação somente de Deployment Tools do ADK; ambas ainda estão pendentes. Até lá, nenhuma montagem real foi iniciada nem software instalado. A pasta real preparada permanece disponível para eventual ensaio de reconstrução.
 
+O README referenciava `docs/PROFILES.md` ainda inexistente. Criados esse guia e `CONTRIBUTING.md` em português do Brasil, documentando esquema JSON atual, campos aplicáveis, bloqueio de apps, limites de compatibilidade e procedimento de build/teste seguro. Ambos foram ligados a partir do README; o TODO agora marca a documentação exigida pelo prompt inicial como disponível.
+
 Verificação adicional da CLI: `autonomo gerar` e `autonomo validar` concluíram com XML PT-BR, teclado `0416:00000416` e fuso `E. South America Standard Time`; resultado `Valido: true`, sem problemas. O arquivo ficou apenas na pasta de laboratório ignorada pelo Git.
 
 Próximo passo: avançar no catálogo explícito de personalizações suportadas e seus testes com montagem simulada. O ciclo DISM em cópia real continua pendente de autorização específica. A inspeção/reconstrução ISO inicializável ainda depende de `oscdimg` do ADK e teste em VM. Não executar o instalador do pendrive.

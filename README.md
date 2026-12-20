@@ -43,4 +43,4 @@ dotnet run --project src/YnixOS.App
 
 Os exemplos usam os comandos em português do Brasil. Aliases em inglês continuam disponíveis para compatibilidade. A validação de instalação autônoma verifica sintaxe XML, namespace e segurança de credenciais; ela não comprova compatibilidade com uma compilação específica do Windows. A exportação de logs cria um ZIP novo e não sobrescreve um arquivo existente.
 
-Consulte [docs/SAFETY.md](docs/SAFETY.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/PROFILES.md](docs/PROFILES.md) e [TODO.md](TODO.md).
+Consulte [docs/SAFETY.md](docs/SAFETY.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/PROFILES.md](docs/PROFILES.md), [CONTRIBUTING.md](CONTRIBUTING.md) e [TODO.md](TODO.md).
