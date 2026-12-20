@@ -4,6 +4,7 @@
 - Adicionado preparo de cópia gerenciada a partir de pasta de instalação do pendrive, com validação de `setup.exe`, imagem WIM/ESD e boot; CLI e WPF expõem o fluxo.
 - Copiada mídia x64 real do pendrive em laboratório local; SHA-256 de `install.esd` coincidiu com o original. CLI preparou a pasta e aplicou o perfil PT-BR, gerando o XML na cópia.
 - Acrescentado teste para impedir que o destino de preparação fique dentro da origem USB; build sem avisos/erros e 39 testes aprovados.
+- Validação de cópia preparada agora rejeita manifesto por link simbólico e hash SHA-256 fora de formato; 40 testes aprovados.
 - Adicionado catálogo validado de configurações de perfil para idioma, região, teclado, fuso, nome e arquitetura; aplicação por CLI e interface gera `autounattend.xml` seguro na cópia preparada.
 - Compactados os botões e textos auxiliares; campos de nome e arquitetura reorganizados em colunas proporcionais após inspeção visual em 1360×768.
 - Perfis agora validam valores do catálogo com as mesmas regras do gerador de XML; entradas desconhecidas, duplicadas ou inválidas são bloqueadas antes de gravar.

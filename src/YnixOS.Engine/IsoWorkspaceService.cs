@@ -200,9 +200,12 @@ public sealed class IsoWorkspaceService
         if (relative.StartsWith("..", StringComparison.Ordinal) || Path.IsPathRooted(relative) || relative == ".") throw new UnauthorizedAccessException("A mídia deve estar dentro da pasta de trabalho isolada do YnixOS Builder.");
         var marker = Path.Combine(root, ManifestName);
         if (!Directory.Exists(root) || !File.Exists(marker)) throw new InvalidDataException("A pasta não possui um manifesto de cópia de mídia preparado pelo YnixOS Builder.");
+        if ((File.GetAttributes(marker) & FileAttributes.ReparsePoint) != 0) throw new UnauthorizedAccessException("O manifesto da cópia de mídia não pode ser um link simbólico.");
         await using var stream = File.OpenRead(marker);
         var manifest = await JsonSerializer.DeserializeAsync<IsoWorkspaceManifest>(stream, cancellationToken: cancellationToken);
-        if (manifest is null || manifest.Version != 1 || manifest.State != "preparada" || manifest.SourceSha256.Length != 64) throw new InvalidDataException("O manifesto da cópia de mídia é inválido ou não está no estado preparado.");
+        if (manifest is null || manifest.Version != 1 || manifest.State != "preparada" || string.IsNullOrWhiteSpace(manifest.SourceIso) ||
+            manifest.SourceSha256 is null || manifest.SourceSha256.Length != 64 || !manifest.SourceSha256.All(Uri.IsHexDigit))
+            throw new InvalidDataException("O manifesto da cópia de mídia é inválido ou não está no estado preparado.");
         return manifest;
     }
 

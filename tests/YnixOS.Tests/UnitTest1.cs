@@ -170,6 +170,18 @@ public class UsbFolderWorkspaceTests
         }
         finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
     }
+
+    [Fact] public async Task RejectsWorkspaceManifestWithNonHexSha256()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"ynix-usb-manifest-{Guid.NewGuid():N}"); var media = Path.Combine(root, "trabalho", "midia"); Directory.CreateDirectory(media);
+        try
+        {
+            var manifest = new IsoWorkspaceManifest(1, "origem", new string('Z', 64), DateTimeOffset.UtcNow, "preparada");
+            await File.WriteAllTextAsync(Path.Combine(media, ".ynixos-workspace.json"), JsonSerializer.Serialize(manifest));
+            await Assert.ThrowsAsync<InvalidDataException>(() => IsoWorkspaceService.ValidateWorkspaceAsync(media, Path.Combine(root, "trabalho")));
+        }
+        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+    }
 }
 public class StructuredLogTests
 {
