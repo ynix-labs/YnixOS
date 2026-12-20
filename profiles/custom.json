@@ -1,0 +1,10 @@
+{
+  "id": "custom",
+  "name": "Custom",
+  "version": 1,
+  "description": "Empty user profile. Populate only after reviewing supported catalog entries.",
+  "riskLevel": "SAFE",
+  "applications": [],
+  "settings": [],
+  "protectedComponents": ["Windows Defender", "Windows Update", "Windows Installer", "Microsoft Store", "Network Components", "Boot Components", "Servicing Stack", "Windows Shell"]
+}

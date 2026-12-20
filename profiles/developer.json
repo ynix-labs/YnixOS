@@ -1,0 +1,10 @@
+{
+  "id": "developer",
+  "name": "Developer",
+  "version": 1,
+  "description": "Preserves development and virtualization capabilities. No changes selected by default.",
+  "riskLevel": "SAFE",
+  "applications": [],
+  "settings": [],
+  "protectedComponents": ["Windows Defender", "Windows Update", "Windows Installer", "Microsoft Store", "Network Components", "Boot Components", "Servicing Stack", "Windows Shell"]
+}

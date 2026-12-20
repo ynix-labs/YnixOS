@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/YnixOS.App/YnixOS.App.csproj" />
+    <Project Path="src/YnixOS.CLI/YnixOS.CLI.csproj" />
+    <Project Path="src/YnixOS.Core/YnixOS.Core.csproj" />
+    <Project Path="src/YnixOS.Engine/YnixOS.Engine.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/YnixOS.Tests/YnixOS.Tests.csproj" />
+  </Folder>
+</Solution>
