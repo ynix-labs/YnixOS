@@ -5,6 +5,7 @@
 - [x] Add baseline profile validation, dry-run planner, tool detection and docs.
 - [x] Build succeeds with .NET SDK 10.0.404 (0 warnings, 0 errors).
 - [x] Run baseline xUnit suite (5 passed).
+- [x] Publish public repository under Ynix Labs (`ynix-labs/YnixOS`).
 - [ ] Add structured rotating logs and CLI exit-code coverage.
 - [ ] Replace ISO byte sampling with safe mount/extract and authoritative DISM `/Get-WimInfo` inspection.
 
