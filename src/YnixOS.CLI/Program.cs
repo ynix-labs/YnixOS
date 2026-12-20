@@ -123,6 +123,8 @@ static string RiscoPt(string risco) => risco.ToUpperInvariant() switch
 static string ComponentePt(string componente) => componente switch
 {
     "Windows Defender" => "Microsoft Defender",
+    "Windows Firewall" => "Firewall do Windows",
+    "Secure Boot" => "Inicialização segura (Secure Boot)",
     "Windows Installer" => "Instalador do Windows",
     "Network Components" => "Componentes de rede",
     "Boot Components" => "Componentes de inicialização",
@@ -130,6 +132,7 @@ static string ComponentePt(string componente) => componente switch
     "Essential Drivers" => "Drivers essenciais",
     "Update Infrastructure" => "Infraestrutura de atualização",
     "Windows Shell" => "Interface do Windows",
+    "Modern App Dependencies" => "Dependências de aplicativos modernos",
     _ => componente
 };
 

@@ -9,12 +9,14 @@ public sealed record DryRunReport(string ProfileId, DateTimeOffset CreatedAt, IR
 
 public static class ProfileValidator
 {
-    public static IReadOnlyList<string> RequiredProtectedComponents { get; } = ["Microsoft Defender", "Windows Update", "Instalador do Windows", "Microsoft Store", "Componentes de rede", "Componentes de inicialização", "Drivers essenciais", "Pilha de manutenção do Windows", "Infraestrutura de atualização", "Interface do Windows"];
+    public static IReadOnlyList<string> RequiredProtectedComponents { get; } = ["Microsoft Defender", "Firewall do Windows", "Inicialização segura (Secure Boot)", "Windows Update", "Instalador do Windows", "Microsoft Store", "Componentes de rede", "Componentes de inicialização", "Drivers essenciais", "Pilha de manutenção do Windows", "Infraestrutura de atualização", "Interface do Windows", "Dependências de aplicativos modernos"];
     private static readonly HashSet<string> Protected = new(StringComparer.OrdinalIgnoreCase)
     {
-        "Windows Defender", "Microsoft Defender", "Windows Update", "Windows Installer", "Instalador do Windows", "Microsoft Store",
+        "Windows Defender", "Microsoft Defender", "Windows Firewall", "Firewall do Windows", "Secure Boot", "Inicialização segura", "Inicialização segura (Secure Boot)",
+        "Windows Update", "Windows Installer", "Instalador do Windows", "Microsoft Store",
         "Network Components", "Componentes de rede", "Boot Components", "Componentes de inicialização", "Essential Drivers", "Drivers essenciais",
-        "Servicing Stack", "Pilha de manutenção do Windows", "Update Infrastructure", "Infraestrutura de atualização", "Windows Shell", "Interface do Windows"
+        "Servicing Stack", "Pilha de manutenção do Windows", "Update Infrastructure", "Infraestrutura de atualização", "Windows Shell", "Interface do Windows",
+        "Modern App Dependencies", "Dependências de aplicativos modernos"
     };
     public static IReadOnlyList<ValidationIssue> Validate(CustomizationProfile? p)
     {

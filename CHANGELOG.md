@@ -1,6 +1,7 @@
 # Histórico de alterações
 
 ## 0.4.0 — fluxo de mídia e imagem (2026-12-20)
+- Proteções obrigatórias ampliadas para Firewall, Secure Boot e dependências de aplicativos modernos, com testes para rejeitar tentativas por nomes exatos em PT-BR ou inglês.
 - Ampliada a cobertura do Dry Run: saída CLI exibe listas solicitadas e proteções; validação bloqueia nomes exatos PT-BR de componentes essenciais.
 - Dry Run agora detalha aplicativos/configurações solicitados e componentes protegidos do produto/perfil; bloqueios por componentes protegidos aceitam também os nomes PT-BR e continuam usando correspondência exata.
 - Executado novamente o fluxo CLI `autonomo gerar` → `autonomo validar` com `pt-BR`, teclado ABNT2 e fuso horário brasileiro; o XML de laboratório passou sem problemas.

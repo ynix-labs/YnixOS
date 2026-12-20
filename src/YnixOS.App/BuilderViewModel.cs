@@ -206,6 +206,8 @@ public sealed class BuilderViewModel : ObservableObject
     private static string ComponentePt(string component) => component switch
     {
         "Windows Defender" => "Microsoft Defender",
+        "Windows Firewall" => "Firewall do Windows",
+        "Secure Boot" => "Inicialização segura (Secure Boot)",
         "Windows Installer" => "Instalador do Windows",
         "Network Components" => "Componentes de rede",
         "Boot Components" => "Componentes de inicialização",
@@ -213,6 +215,7 @@ public sealed class BuilderViewModel : ObservableObject
         "Servicing Stack" => "Pilha de manutenção do Windows",
         "Update Infrastructure" => "Infraestrutura de atualização",
         "Windows Shell" => "Interface do Windows",
+        "Modern App Dependencies" => "Dependências de aplicativos modernos",
         _ => component
     };
 

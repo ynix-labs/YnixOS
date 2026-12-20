@@ -11,6 +11,7 @@ public class ProfileValidationTests
     [Fact] public void AcceptsLegacyEnglishRiskValue() { var p = new CustomizationProfile("legacy", "Compatibilidade", 1, "", "SAFE", [], [], []); Assert.Empty(ProfileValidator.Validate(p)); }
     [Fact] public void RejectsProtectedComponentRemoval() { var p = new CustomizationProfile("bad", "Inválido", 1, "", "SEGURO", ["Windows Defender"], [], []); Assert.Contains(ProfileValidator.Validate(p), x => x.Code == "profile.protected"); }
     [Fact] public void RejectsLocalizedProtectedComponentRemoval() { var p = new CustomizationProfile("bad", "Inválido", 1, "", "SEGURO", ["Drivers essenciais"], [], []); Assert.Contains(ProfileValidator.Validate(p), x => x.Code == "profile.protected"); }
+    [Fact] public void RejectsSecurityAndSecureBootChangesByExactName() { var firewall = new CustomizationProfile("bad", "Inválido", 1, "", "SEGURO", ["Firewall do Windows"], [], []); var secureBoot = firewall with { Applications = ["Secure Boot"] }; Assert.Contains(ProfileValidator.Validate(firewall), x => x.Code == "profile.protected"); Assert.Contains(ProfileValidator.Validate(secureBoot), x => x.Code == "profile.protected"); }
     [Fact] public void RejectsUncataloguedApplicationsAndSettings() { var p = new CustomizationProfile("bad", "Inválido", 1, "", "SEGURO", ["Contoso.App"], ["DisablePrivacy"], []); Assert.Contains(ProfileValidator.Validate(p), x => x.Code == "profile.catalog-unavailable"); Assert.Contains(ProfileValidator.Validate(p), x => x.Code == "profile.settings-unavailable"); }
     [Fact] public void RejectsUnknownRiskAndUnsafeId() { var p = new CustomizationProfile("../bad", "Bad", 0, "", "UNKNOWN", [], [], []); Assert.True(ProfileValidator.Validate(p).Count >= 3); }
     [Fact] public async Task DryRunDoesNotProceedForMissingInputs() { var p = new CustomizationProfile("safe", "Seguro", 1, "", "SEGURO", [], [], []); Assert.False((await new DryRunService().PlanAsync(p, null, null)).CanProceed); }
@@ -24,6 +25,7 @@ public class ProfileValidationTests
             var report = await new DryRunService().PlanAsync(profile, source, Path.Combine(directory, "saida.iso"));
             Assert.Contains("Contoso.App", report.RequestedApplications); Assert.Contains("configuracao-experimental", report.RequestedSettings);
             Assert.Contains("Microsoft Defender", report.ProtectedComponents); Assert.Contains("Drivers essenciais", report.ProtectedComponents);
+            Assert.Contains("Firewall do Windows", report.ProtectedComponents); Assert.Contains("Inicialização segura (Secure Boot)", report.ProtectedComponents);
             Assert.Contains("Proteção definida no perfil", report.ProtectedComponents); Assert.Contains(report.Issues, x => x.Code == "profile.catalog-unavailable");
             Assert.Contains(report.Issues, x => x.Code == "profile.settings-unavailable");
         }
