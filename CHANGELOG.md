@@ -1,6 +1,8 @@
 # Histórico de alterações
 
 ## 0.4.0 — fluxo de mídia e imagem (2026-12-20)
+- Interface reorganizada em quatro guias: Mídia, Perfil, Instalação e Relatório. Campos e ações de instalação ficam juntos sem rolagem vertical em 1360×768; relatório limitado a 220 px com rolagem interna e fonte menor.
+- CLI de perfis ganhou importação, exportação, duplicação e comparação, com validação e destinos sem sobrescrita; 43 testes aprovados.
 - Criados guias de perfis e contribuição em PT-BR, com esquema real, catálogo suportado, limites atuais e fluxo de testes.
 - Adicionado preparo de cópia gerenciada a partir de pasta de instalação do pendrive, com validação de `setup.exe`, imagem WIM/ESD e boot; CLI e WPF expõem o fluxo.
 - Copiada mídia x64 real do pendrive em laboratório local; SHA-256 de `install.esd` coincidiu com o original. CLI preparou a pasta e aplicou o perfil PT-BR, gerando o XML na cópia.

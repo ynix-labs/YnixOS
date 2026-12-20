@@ -16,7 +16,9 @@
 - [x] Comando `validar-iso` verifica a estrutura final, edições e presença de inicialização BIOS/UEFI.
 - [x] Interface responsiva em PT-BR; documentação de uso e segurança.
 - [x] Documentação em PT-BR de arquitetura, instalação, compilação, segurança, troubleshooting, perfis e contribuição.
-- [x] Compilação sem avisos/erros e 40 testes automatizados aprovados (última execução: 20/12/2026).
+- [x] Interface reorganizada em guias Mídia, Perfil, Instalação e Relatório; opções de instalação cabem em 1360×768 e o relatório foi reduzido.
+- [x] CLI permite importar, exportar, duplicar e comparar perfis com validação e sem sobrescrita.
+- [x] Compilação sem avisos/erros e 43 testes automatizados aprovados (última execução: 20/12/2026).
 - [ ] Testar inspeção e preparação com uma ISO real.
 - [ ] Executar montagem/confirmação/descarte usando DISM real numa cópia de laboratório.
 - [ ] Instalar/detectar Windows ADK e reconstruir ISO real com `oscdimg`.
@@ -30,6 +32,6 @@
 - [ ] Matriz Windows por edição/build/arquitetura e documentação de suporte.
 
 ## P2 — produto e distribuição
-- [ ] Importar, editar, duplicar e comparar perfis; manter histórico.
+- [ ] Editar perfis pela interface e manter histórico (importação, exportação, duplicação e comparação pela CLI concluídas).
 - [ ] Telas completas para inventário, personalização e validação final.
 - [ ] Pacote, assinatura e fluxo de lançamento reproduzível.

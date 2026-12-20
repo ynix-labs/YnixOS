@@ -58,4 +58,15 @@ dotnet run --project src/YnixOS.CLI -- perfil validar profiles/clean-everyday.js
 dotnet run --project src/YnixOS.CLI -- perfil aplicar profiles/clean-everyday.json <pasta-da-mídia-preparada>
 ```
 
-A validação do perfil não substitui a validação do XML nem uma matriz de compatibilidade do Windows. A interface oferece carregar os perfis fornecidos, validar, simular e aplicar configurações suportadas; importação, edição, duplicação, comparação e histórico ainda estão pendentes.
+A validação do perfil não substitui a validação do XML nem uma matriz de compatibilidade do Windows. A interface oferece carregar os perfis fornecidos, validar, simular e aplicar configurações suportadas. Pela CLI, também é possível importar, exportar, duplicar e comparar perfis; edição pela interface e histórico ainda estão pendentes.
+
+## Gerenciar perfis pela CLI
+
+```powershell
+dotnet run --project src/YnixOS.CLI -- perfil importar externo.json profiles
+dotnet run --project src/YnixOS.CLI -- perfil exportar profiles/clean-everyday.json copia.json
+dotnet run --project src/YnixOS.CLI -- perfil duplicar profiles/clean-everyday.json meu-perfil "Meu Perfil" profiles
+dotnet run --project src/YnixOS.CLI -- perfil comparar profiles/clean-everyday.json profiles/gaming-lite.json
+```
+
+Importação e exportação validam o JSON antes de gravar. Os destinos precisam ser novos; nenhum desses comandos substitui um arquivo existente.

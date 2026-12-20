@@ -17,6 +17,83 @@ public sealed class ProfileService
         try { await using var file = File.OpenRead(full); var p = await JsonSerializer.DeserializeAsync<CustomizationProfile>(file, Options, cancellationToken); return (p, ProfileCustomizationService.ValidateProfile(p)); }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException) { return (null, [new("profile.read", ex.Message)]); }
     }
+
+    public async Task<string> ImportAsync(string sourcePath, string destinationDirectory, CancellationToken cancellationToken = default)
+    {
+        var (profile, issues) = await LoadAsync(sourcePath, cancellationToken);
+        if (profile is null || issues.Count > 0) throw new InvalidDataException("O perfil de origem não passou na validação: " + string.Join("; ", issues.Select(x => x.Message)));
+        var directory = Path.GetFullPath(destinationDirectory);
+        Directory.CreateDirectory(directory);
+        return await WriteNewAsync(profile, Path.Combine(directory, profile.Id + ".json"), cancellationToken);
+    }
+
+    public async Task<string> ExportAsync(string sourcePath, string destinationPath, CancellationToken cancellationToken = default)
+    {
+        var (profile, issues) = await LoadAsync(sourcePath, cancellationToken);
+        if (profile is null || issues.Count > 0) throw new InvalidDataException("O perfil de origem não passou na validação: " + string.Join("; ", issues.Select(x => x.Message)));
+        var destination = Path.GetFullPath(destinationPath);
+        if (!Path.GetExtension(destination).Equals(".json", StringComparison.OrdinalIgnoreCase)) throw new ArgumentException("O destino da exportação deve usar a extensão .json.", nameof(destinationPath));
+        var parent = Path.GetDirectoryName(destination)!;
+        if (!Directory.Exists(parent)) throw new DirectoryNotFoundException("A pasta de destino da exportação não existe.");
+        return await WriteNewAsync(profile, destination, cancellationToken);
+    }
+
+    public async Task<string> DuplicateAsync(string sourcePath, string newId, string newName, string destinationDirectory, CancellationToken cancellationToken = default)
+    {
+        var (profile, issues) = await LoadAsync(sourcePath, cancellationToken);
+        if (profile is null || issues.Count > 0) throw new InvalidDataException("O perfil de origem não passou na validação: " + string.Join("; ", issues.Select(x => x.Message)));
+        var duplicate = profile with { Id = newId, Name = newName };
+        issues = ProfileCustomizationService.ValidateProfile(duplicate);
+        if (issues.Count > 0) throw new InvalidDataException("A cópia do perfil não passou na validação: " + string.Join("; ", issues.Select(x => x.Message)));
+        var directory = Path.GetFullPath(destinationDirectory);
+        Directory.CreateDirectory(directory);
+        return await WriteNewAsync(duplicate, Path.Combine(directory, duplicate.Id + ".json"), cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<string>> CompareAsync(string firstPath, string secondPath, CancellationToken cancellationToken = default)
+    {
+        var firstResult = await LoadAsync(firstPath, cancellationToken);
+        var secondResult = await LoadAsync(secondPath, cancellationToken);
+        if (firstResult.Profile is null || firstResult.Issues.Count > 0 || secondResult.Profile is null || secondResult.Issues.Count > 0)
+            throw new InvalidDataException("Os dois perfis precisam ser válidos para comparação.");
+        var first = firstResult.Profile; var second = secondResult.Profile;
+        var changes = new List<string>();
+        if (first.Name != second.Name) changes.Add($"Nome: {first.Name} → {second.Name}");
+        if (first.Description != second.Description) changes.Add("A descrição é diferente.");
+        if (first.RiskLevel != second.RiskLevel) changes.Add($"Risco: {first.RiskLevel} → {second.RiskLevel}");
+        AddSetDifference("Aplicativos apenas no primeiro", first.Applications, second.Applications);
+        AddSetDifference("Aplicativos apenas no segundo", second.Applications, first.Applications);
+        AddSetDifference("Configurações apenas no primeiro", first.Settings, second.Settings);
+        AddSetDifference("Configurações apenas no segundo", second.Settings, first.Settings);
+        AddSetDifference("Proteções apenas no primeiro", first.ProtectedComponents, second.ProtectedComponents);
+        AddSetDifference("Proteções apenas no segundo", second.ProtectedComponents, first.ProtectedComponents);
+        return changes;
+
+        void AddSetDifference(string label, string[] values, string[] other)
+        {
+            var difference = values.Except(other, StringComparer.OrdinalIgnoreCase).OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToArray();
+            if (difference.Length > 0) changes.Add($"{label}: {string.Join(", ", difference)}");
+        }
+    }
+
+    private static async Task<string> WriteNewAsync(CustomizationProfile profile, string destination, CancellationToken cancellationToken)
+    {
+        var parent = Path.GetDirectoryName(destination) ?? throw new ArgumentException("O destino não possui uma pasta válida.", nameof(destination));
+        if (!Directory.Exists(parent)) throw new DirectoryNotFoundException("A pasta de destino não existe.");
+        if (File.Exists(destination) || Directory.Exists(destination)) throw new IOException("O arquivo de destino já existe; nenhum perfil foi sobrescrito.");
+        var temporary = Path.Combine(parent, "." + Path.GetFileName(destination) + "." + Guid.NewGuid().ToString("N") + ".tmp");
+        try
+        {
+            await using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None, 16 * 1024, FileOptions.Asynchronous | FileOptions.WriteThrough))
+            {
+                await JsonSerializer.SerializeAsync(stream, profile, new JsonSerializerOptions(Options) { WriteIndented = true }, cancellationToken);
+                await stream.FlushAsync(cancellationToken); stream.Flush(true);
+            }
+            File.Move(temporary, destination, false);
+            return destination;
+        }
+        finally { if (File.Exists(temporary)) File.Delete(temporary); }
+    }
 }
 public sealed class ImageInspector
 {

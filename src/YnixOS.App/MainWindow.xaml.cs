@@ -36,5 +36,11 @@ public partial class MainWindow : Window
     private void Close_Click(object sender, RoutedEventArgs e) => Close();
     private void TitleBar_MouseLeftButtonDown(object sender, MouseButtonEventArgs e) { if (e.ClickCount == 2) Maximize_Click(sender, e); else if (e.ButtonState == MouseButtonState.Pressed && WindowState == WindowState.Normal) DragMove(); }
     private void Window_SizeChanged(object sender, SizeChangedEventArgs e) => AtualizarColunas();
-    private void AtualizarColunas() { if (Cards is null || InputCards is null) return; Cards.Columns = ActualWidth < 980 ? 1 : 2; InputCards.Columns = ActualWidth >= 1240 ? 2 : 1; }
+    private void AtualizarColunas()
+    {
+        if (MediaSourceCards is null || BuildCards is null || SettingFields is null) return;
+        MediaSourceCards.Columns = ActualWidth < 980 ? 1 : 2;
+        BuildCards.Columns = ActualWidth < 980 ? 1 : 2;
+        SettingFields.Columns = ActualWidth < 700 ? 1 : ActualWidth < 1120 ? 2 : 3;
+    }
 }

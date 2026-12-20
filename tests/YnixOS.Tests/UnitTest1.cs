@@ -36,6 +36,58 @@ public class ProfileValidationTests
     [Fact] public async Task LoadsAndValidatesLocalizedProfileFile() { var path = Path.Combine(Path.GetTempPath(), $"ynix-profile-{Guid.NewGuid():N}.json"); try { await File.WriteAllTextAsync(path, """{"id":"unit","name":"Teste","version":1,"description":"perfil de teste","riskLevel":"SEGURO","applications":[],"settings":[],"protectedComponents":[]}"""); var result = await new ProfileService().LoadAsync(path); Assert.NotNull(result.Profile); Assert.Empty(result.Issues); } finally { File.Delete(path); } }
     [Fact] public async Task DryRunReportsIsoAndMissingAdkTool() { var dir = Path.Combine(Path.GetTempPath(), $"ynix-dry-{Guid.NewGuid():N}"); Directory.CreateDirectory(dir); var source = Path.Combine(dir, "source.iso"); try { var bytes = new byte[32775]; bytes[32768] = 1; System.Text.Encoding.ASCII.GetBytes("CD001").CopyTo(bytes, 32769); bytes[32774] = 1; await File.WriteAllBytesAsync(source, bytes); var p = new CustomizationProfile("safe", "Seguro", 1, "", "SEGURO", [], [], []); var report = await new DryRunService().PlanAsync(p, source, Path.Combine(dir, "output.iso")); Assert.Contains(report.Issues, x => x.Code == "tool.missing.oscdimg"); Assert.False(report.CanProceed); } finally { Directory.Delete(dir, true); } }
 }
+public class ProfileManagementTests
+{
+    private static CustomizationProfile Example(string id = "base", string name = "Perfil base") => new(id, name, 1, "Descrição de teste", "SEGURO", [], ["Idioma=pt-BR"], ["Microsoft Defender"]);
+
+    [Fact] public async Task ImportsValidatedProfileWithoutOverwriting()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"ynix-profile-import-{Guid.NewGuid():N}"); Directory.CreateDirectory(root);
+        var source = Path.Combine(root, "externo.json"); var destination = Path.Combine(root, "perfis");
+        try
+        {
+            await File.WriteAllTextAsync(source, JsonSerializer.Serialize(Example()));
+            var service = new ProfileService(); var imported = await service.ImportAsync(source, destination);
+            var loaded = await service.LoadAsync(imported);
+            Assert.Equal("base", loaded.Profile?.Id); Assert.Empty(loaded.Issues);
+            await Assert.ThrowsAsync<IOException>(() => service.ImportAsync(source, destination));
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
+    [Fact] public async Task ExportAndDuplicateCreateNewValidatedJsonFiles()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"ynix-profile-copy-{Guid.NewGuid():N}"); Directory.CreateDirectory(root);
+        var source = Path.Combine(root, "base.json");
+        try
+        {
+            await File.WriteAllTextAsync(source, JsonSerializer.Serialize(Example()));
+            var service = new ProfileService();
+            var exported = await service.ExportAsync(source, Path.Combine(root, "exportado.json"));
+            var duplicated = await service.DuplicateAsync(source, "perfil-copia", "Perfil Copiado", root);
+            var exportResult = await service.LoadAsync(exported); var duplicateResult = await service.LoadAsync(duplicated);
+            Assert.Empty(exportResult.Issues); Assert.Equal("perfil-copia", duplicateResult.Profile?.Id); Assert.Equal("Perfil Copiado", duplicateResult.Profile?.Name); Assert.Empty(duplicateResult.Issues);
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
+    [Fact] public async Task ComparesSupportedSettingsAndRejectsInvalidExternalProfile()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"ynix-profile-compare-{Guid.NewGuid():N}"); Directory.CreateDirectory(root);
+        var first = Path.Combine(root, "primeiro.json"); var second = Path.Combine(root, "segundo.json"); var invalid = Path.Combine(root, "invalido.json");
+        try
+        {
+            await File.WriteAllTextAsync(first, JsonSerializer.Serialize(Example()));
+            await File.WriteAllTextAsync(second, JsonSerializer.Serialize(Example("segundo", "Perfil dois") with { Settings = ["Idioma=en-US"] }));
+            await File.WriteAllTextAsync(invalid, "{\"id\":\"invalido\",\"name\":\"Inválido\",\"version\":1,\"riskLevel\":\"SEGURO\",\"applications\":[\"Contoso.App\"],\"settings\":[],\"protectedComponents\":[]}");
+            var service = new ProfileService(); var changes = await service.CompareAsync(first, second);
+            Assert.Contains(changes, item => item.Contains("Idioma=pt-BR", StringComparison.Ordinal));
+            Assert.Contains(changes, item => item.Contains("Idioma=en-US", StringComparison.Ordinal));
+            await Assert.ThrowsAsync<InvalidDataException>(() => service.ImportAsync(invalid, root));
+        }
+        finally { Directory.Delete(root, true); }
+    }
+}
 public class ToolDetectionTests { [Fact] public void ReportsRequiredToolsWithoutThrowing() { var tools = ToolDetector.Detect(); Assert.Contains(tools, x => x.Name == "DISM"); Assert.Contains(tools, x => x.Name == "oscdimg"); } }
 public class DismOutputTests
 {

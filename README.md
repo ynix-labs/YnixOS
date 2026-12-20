@@ -4,9 +4,10 @@ Ferramenta de engenharia de imagens do Windows, desenvolvida em C#/.NET 10, WPF 
 
 ## O que já está implementado
 
-- Interface WPF em português do Brasil, com barra superior fixa para minimizar, maximizar/restaurar e fechar. A janela ajusta seu tamanho inicial à área de trabalho do monitor, sem limitar o modo maximizado; os painéis mudam de coluna conforme a largura e a página rola quando a altura disponível é menor.
+- Interface WPF em português do Brasil organizada nas guias Mídia, Perfil, Instalação e Relatório. Os campos se reorganizam conforme a largura da janela; as opções de instalação cabem juntas em 1360×768 e o relatório usa uma área compacta com rolagem interna quando necessário. A barra superior mantém os controles de minimizar, maximizar/restaurar e fechar.
 - Carregamento e validação dos perfis JSON iniciais. Remoções de aplicativos e mudanças de registro são bloqueadas até existir catálogo revisado; configurações de idioma, teclado, fuso, nome e arquitetura são suportadas.
 - CLI em PT-BR para detectar ferramentas, validar/aplicar perfis, simular alterações, analisar imagens WIM/ESD com DISM, preparar cópia de ISO ou pasta de instalação de pendrive, validar XML autônomo, montar/confirmar/descartar imagens de trabalho e reconstruir ISO.
+- CLI de perfis permite importar, exportar, duplicar e comparar arquivos JSON validados, sempre sem sobrescrever arquivos existentes.
 - Perfis aplicam idioma, região, teclado, fuso horário, nome do computador e arquitetura por `autounattend.xml` restrito e validado, sem sobrescrever arquivos na cópia gerenciada. Remoção AppX continua bloqueada até existir catálogo compatível por build/edição.
 - Inspeção de ISO 9660 e UDF com SHA-256. A análise monta a origem temporariamente para leitura, encontra `sources\\install.wim`/`install.esd`, consulta índices/edições/arquitetura/versão com DISM, verifica arquivos comuns de boot BIOS/UEFI e solicita desmontagem em `finally`.
 - Logs JSON Lines estruturados, com rotação limitada e exportação ZIP. O mecanismo de montagem protege a origem usando cópia de trabalho; ESD é exportado para WIM antes da montagem e há recuperação de sessão registrada.

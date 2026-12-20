@@ -2,11 +2,13 @@
 
 Projeto: `V:\Projetos\CSharp\YnixOS`; repositório público: https://github.com/ynix-labs/YnixOS.
 
-Todo o texto de interface, mensagens, exemplos e documentação foi ajustado para português do Brasil; nomes técnicos de API, opções XML e aliases da CLI continuam conforme seus formatos públicos. A janela mantém os controles de minimizar/maximizar/fechar, ajusta-se à área útil e reorganiza os painéis conforme a largura.
+Todo o texto de interface, mensagens, exemplos e documentação foi ajustado para português do Brasil; nomes técnicos de API, opções XML e aliases da CLI continuam conforme seus formatos públicos. A janela usa guias Mídia, Perfil, Instalação e Relatório, ajusta os campos conforme a largura e mantém os controles de minimizar/maximizar/fechar. Conferida em 1360×768: a guia Instalação cabe sem rolagem; o relatório está limitado a 220 px com fonte 10 e rolagem interna quando o conteúdo excede a área.
 
 Foram implementados serviços de área de trabalho gerenciada, cópia de mídia, XML autônomo seguro, ciclo de montagem DISM com cópia WIM/exportação ESD, manifesto de recuperação, reconstrutor de ISO BIOS/UEFI e validação estrutural antes da publicação. O CLI inclui comandos em português para essas operações. Os logs são estruturados e a aplicação/CLI usam injeção de dependência.
 
 Ambiente: Windows 10 build 19045, SDK .NET 10.0.404, PowerShell 7.7, DISM presente e `oscdimg` ausente. Pendrive `D:\` contém ESDs x64 e x86. Uma consulta elevada somente leitura ao ESD x64 encontrou Windows 10 Home, Home Single Language, Education e Pro. Foi criada uma imagem UDF de dados da pasta `D:\x64` em `work/iso-lab`; ela não tem catálogo de boot e não serve para instalar/inicializar. A inspeção não elevada reconheceu e montou a imagem, mas o DISM retornou código 740; confirmou-se que a imagem foi desmontada na limpeza.
+
+Na CLI, perfis agora podem ser importados, exportados, duplicados e comparados após validação, gravando apenas em destinos novos. A interface separa as opções em guias para reduzir a densidade e evitar rolagem vertical na configuração de instalação.
 
 Verificação anterior: `dotnet build YnixOS.slnx` terminou com 0 avisos e 0 erros; `dotnet test YnixOS.slnx` aprovou 28 testes. Os testes cobrem operações com DISM/`oscdimg` simulados, reconhecimento UDF, rejeição de ISO reprovada e bloqueio de pasta de trabalho na unidade removível da origem. A simulação CLI leu e calculou o hash da imagem UDF real; o único bloqueio foi `oscdimg`. A inspeção chegou à consulta DISM, que retornou código 740 e deixou a imagem desmontada. A interface atualizada foi aberta e conferida maximizada; controles, rótulos em português e rolagem estavam presentes. Os fluxos CLI de perfil, geração/validação de XML e exportação de logs foram executados com sucesso. Não houve enumeração real de edições pela ISO, montagem WIM real, reconstrução ISO real nem inicialização em VM.
 
