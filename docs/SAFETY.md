@@ -1,6 +1,6 @@
 # Segurança e limitações
 
-As operações de leitura implementadas não alteram imagens. A inspeção de ISO calcula hash, verifica o descritor ISO 9660, monta temporariamente a origem em modo de leitura, enumera as edições com DISM e solicita desmontagem em `finally`. Ela não modifica a ISO de origem nem sua imagem de instalação. Uma falha ao desmontar é exibida com instruções de recuperação. O fluxo ainda não foi testado em uma ISO real e não representa validação de versão para distribuição.
+As operações de leitura implementadas não alteram imagens. A inspeção de ISO calcula hash, reconhece descritor ISO 9660 ou sequência de reconhecimento UDF, monta temporariamente a origem em modo de leitura, enumera as edições com DISM e solicita desmontagem em `finally`. Ela não modifica a ISO de origem nem sua imagem de instalação. Uma falha ao desmontar é exibida com instruções de recuperação. O fluxo ainda não foi validado de ponta a ponta com uma ISO inicializável real e não representa validação para distribuição.
 
 Perfis que pedem alterações de aplicativos ou configurações são rejeitados porque o catálogo revisado de componentes e registros ainda não existe. Componentes protegidos também são bloqueados. A simulação de prontidão é somente um relatório; como `oscdimg` não foi localizado neste ambiente, ela relata corretamente esse bloqueio. Nenhuma extração, montagem ou modificação é executada pela simulação.
 

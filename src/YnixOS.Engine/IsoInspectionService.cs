@@ -16,7 +16,7 @@ public sealed class IsoInspectionService
     {
         var full = Path.GetFullPath(isoPath);
         var baseInfo = await new ImageInspector().InspectAsync(full, cancellationToken);
-        if (baseInfo.Issues.Count != 0) throw new InvalidDataException("A origem não é uma imagem ISO 9660 válida: " + string.Join("; ", baseInfo.Issues.Select(i => i.Message)));
+        if (baseInfo.Issues.Count != 0) throw new InvalidDataException("A origem não é uma imagem ISO 9660 ou UDF válida: " + string.Join("; ", baseInfo.Issues.Select(i => i.Message)));
         var mounted = false;
         try
         {

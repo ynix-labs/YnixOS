@@ -74,9 +74,9 @@ try
         case "simular" when argsList.Count == 4:
         case "dry-run" when argsList.Count == 4:
             var p = await serviceProvider.GetRequiredService<ProfileService>().LoadAsync(argsList[1]);
-            if (p.Profile is null || p.Issues.Count > 0) { Console.WriteLine(JsonSerializer.Serialize(new { Problemas = p.Issues }, json)); Environment.ExitCode = 2; break; }
+            if (p.Profile is null || p.Issues.Count > 0) { Console.WriteLine(JsonSerializer.Serialize(new { Problemas = p.Issues.Select(i => new { Codigo = i.Code, Mensagem = i.Message }) }, json)); Environment.ExitCode = 2; break; }
             var report = await serviceProvider.GetRequiredService<DryRunService>().PlanAsync(p.Profile, argsList[2], argsList[3]);
-            Console.WriteLine(JsonSerializer.Serialize(new { Perfil = report.ProfileId, CriadoEmUtc = report.CreatedAt, PodeProsseguir = report.CanProceed, Operacoes = report.Operations.Select(op => new { Operacao = OperacaoPt(op.Id), Descricao = op.Description, Risco = RiscoPt(op.Risk), Destrutiva = op.Destructive }), Bloqueios = report.Issues }, json));
+            Console.WriteLine(JsonSerializer.Serialize(new { Perfil = report.ProfileId, CriadoEmUtc = report.CreatedAt, PodeProsseguir = report.CanProceed, Operacoes = report.Operations.Select(op => new { Operacao = OperacaoPt(op.Id), Descricao = op.Description, Risco = RiscoPt(op.Risk), Destrutiva = op.Destructive }), Bloqueios = report.Issues.Select(i => new { Codigo = i.Code, Mensagem = i.Message }) }, json));
             if (!report.CanProceed) Environment.ExitCode = 2;
             break;
         case "autonomo" when argsList.Count == 3 && (argsList[1] is "validar" or "validate"):

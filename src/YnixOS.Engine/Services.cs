@@ -26,9 +26,18 @@ public sealed class ImageInspector
         if (!File.Exists(full)) throw new FileNotFoundException("A ISO de origem não foi encontrada.", full);
         await using var stream = new FileStream(full, FileMode.Open, FileAccess.Read, FileShare.Read, 1024 * 1024, true);
         var length = stream.Length; var hash = Convert.ToHexString(await SHA256.HashDataAsync(stream, cancellationToken));
-        var descriptor = new byte[7]; if (length >= 32775) { stream.Position = 32768; await stream.ReadExactlyAsync(descriptor, cancellationToken); }
-        var pvdValid = descriptor[0] == 1 && Encoding.ASCII.GetString(descriptor, 1, 5) == "CD001" && descriptor[6] == 1;
-        var issues = new List<ValidationIssue>(); if (!pvdValid) issues.Add(new("iso.signature", "A assinatura do descritor primário ISO 9660 não foi encontrada no setor 16."));
+        var pvd = new byte[7]; if (length >= 32775) { stream.Position = 32768; await stream.ReadExactlyAsync(pvd, cancellationToken); }
+        var pvdValid = pvd[0] == 1 && Encoding.ASCII.GetString(pvd, 1, 5) == "CD001" && pvd[6] == 1;
+        var udfValid = false;
+        if (length >= 19L * 2048)
+        {
+            var recognition = new byte[3 * 2048]; stream.Position = 16L * 2048; await stream.ReadExactlyAsync(recognition, cancellationToken);
+            var first = Encoding.ASCII.GetString(recognition, 1, 5);
+            var second = Encoding.ASCII.GetString(recognition, 2049, 5);
+            var third = Encoding.ASCII.GetString(recognition, 4097, 5);
+            udfValid = recognition[0] == 0 && first == "BEA01" && recognition[2048] == 0 && (second is "NSR02" or "NSR03") && recognition[4096] == 0 && third == "TEA01";
+        }
+        var issues = new List<ValidationIssue>(); if (!pvdValid && !udfValid) issues.Add(new("iso.signature", "Não foi encontrada uma sequência reconhecida ISO 9660 ou UDF nos descritores da imagem."));
         return new(full, length, hash, false, null, false, false, "Desconhecida (consulte a imagem de instalação com o DISM)", issues);
     }
 }

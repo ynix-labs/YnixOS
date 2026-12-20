@@ -67,7 +67,7 @@ public sealed class IsoWorkspaceService
         _logger?.LogInformation("Preparando uma cópia isolada da mídia de instalação.");
         var source = Path.GetFullPath(isoPath);
         var info = await new ImageInspector().InspectAsync(source, cancellationToken);
-        if (info.Issues.Count != 0) throw new InvalidDataException("A origem não passou na verificação ISO 9660: " + string.Join("; ", info.Issues.Select(x => x.Message)));
+        if (info.Issues.Count != 0) throw new InvalidDataException("A origem não passou na verificação ISO 9660/UDF: " + string.Join("; ", info.Issues.Select(x => x.Message)));
         Directory.CreateDirectory(_workspaceRoot);
         var drive = new DriveInfo(Path.GetPathRoot(_workspaceRoot)!);
         var required = checked(info.SizeBytes + Math.Max(2L * 1024 * 1024 * 1024, info.SizeBytes / 2));
