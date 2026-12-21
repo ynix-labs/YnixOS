@@ -487,7 +487,6 @@ public sealed class BuilderViewModel : ObservableObject
         "Output must not overwrite the source ISO." => "A saída não pode sobrescrever a ISO de origem.",
         "Output file already exists; choose a new destination." => "O arquivo de saída já existe; escolha outro destino.",
         "Output directory does not exist." => "A pasta de saída não existe.",
-        _ when message.Contains("Required tool oscdimg is unavailable", StringComparison.Ordinal) => "A ferramenta oscdimg do Windows ADK não está disponível. A geração da ISO está bloqueada.",
         _ when message.Contains("Required tool DISM is unavailable", StringComparison.Ordinal) => "O DISM do Windows não está disponível.",
         _ when message.Contains("código 740", StringComparison.OrdinalIgnoreCase) || message.Contains("error: 740", StringComparison.OrdinalIgnoreCase) || message.Contains("error 740", StringComparison.OrdinalIgnoreCase) => "O DISM precisa de permissões de administrador para esta operação. Feche o aplicativo e abra-o como administrador; a imagem de origem não foi alterada.",
         _ => message

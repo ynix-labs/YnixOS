@@ -14,7 +14,7 @@ Ferramenta de engenharia de imagens do Windows, desenvolvida em C#/.NET 10, WPF 
 - Logs JSON Lines estruturados, com rotação limitada e exportação ZIP. O Dry Run lê somente metadados do arquivo e descritores ISO/UDF, sem calcular hash completo nem montar a imagem; a inspeção explícita calcula SHA-256 e monta a origem em modo somente leitura. O mecanismo de montagem DISM protege a origem usando cópia de trabalho; ESD é exportado para WIM antes da montagem e há recuperação de sessão registrada.
 - Preparação de área de trabalho isolada a partir de ISO, formulário PT-BR para gerar XML seguro de idioma/região/teclado/fuso/nome/arquitetura, aplicação atômica de `autounattend.xml` validado e reconstrução com argumentos BIOS/UEFI tipados e inspeção estrutural antes da publicação do arquivo final.
 
-A interface inicia maximizada na área útil do monitor e mantém os controles para restaurar e redimensionar. Os testes automatizados cobrem a lógica com executores simulados. O ESD x64 real do pendrive foi consultado somente para leitura e mostrou quatro edições. Foi criada uma imagem UDF de dados da pasta x64 para inspeção; ela não é inicializável. A tentativa local montou a imagem e chegou ao DISM, que exigiu elevação (código 740). A inspeção completa e a reconstrução com `oscdimg` ainda não foram validadas em ISO inicializável.
+A interface inicia maximizada na área útil do monitor e mantém os controles para restaurar e redimensionar. A geração da ISO usa o IMAPI2FS incluído no Windows, sem exigir instalação do ADK. A ISO ainda precisa ser validada em máquina virtual para confirmar a inicialização real.
 
 ## O que falta
 
@@ -22,7 +22,7 @@ Inventário e operação sobre recursos opcionais e capabilities do Windows, alt
 
 ## Requisitos
 
-Windows 10/11 x64, SDK .NET 10, Windows PowerShell e DISM. A inspeção de ISO usa `Mount-DiskImage` e exige permissões disponíveis para a conta atual. A manutenção de imagens exige elevação. A geração de ISO usa atualmente `oscdimg` do Windows ADK.
+Windows 10/11 x64, SDK .NET 10, Windows PowerShell e DISM. A inspeção de ISO usa `Mount-DiskImage` e exige permissões disponíveis para a conta atual. A manutenção de imagens exige elevação. A geração de ISO usa o componente IMAPI2FS do próprio Windows e não requer o ADK.
 
 ## Compilar e executar
 

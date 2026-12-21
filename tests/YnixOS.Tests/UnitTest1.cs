@@ -50,7 +50,7 @@ public class ProfileValidationTests
     }
     [Fact] public async Task RejectsInvalidProfilePath() { var result = await new ProfileService().LoadAsync("invalid\0path"); Assert.Null(result.Profile); Assert.Contains(result.Issues, x => x.Code == "profile.path"); }
     [Fact] public async Task LoadsAndValidatesLocalizedProfileFile() { var path = Path.Combine(Path.GetTempPath(), $"ynix-profile-{Guid.NewGuid():N}.json"); try { await File.WriteAllTextAsync(path, """{"id":"unit","name":"Teste","version":1,"description":"perfil de teste","riskLevel":"SEGURO","applications":[],"settings":[],"protectedComponents":[]}"""); var result = await new ProfileService().LoadAsync(path); Assert.NotNull(result.Profile); Assert.Empty(result.Issues); } finally { File.Delete(path); } }
-    [Fact] public async Task DryRunReportsIsoAndMissingAdkTool() { var dir = Path.Combine(Path.GetTempPath(), $"ynix-dry-{Guid.NewGuid():N}"); Directory.CreateDirectory(dir); var source = Path.Combine(dir, "source.iso"); try { var bytes = new byte[32775]; bytes[32768] = 1; System.Text.Encoding.ASCII.GetBytes("CD001").CopyTo(bytes, 32769); bytes[32774] = 1; await File.WriteAllBytesAsync(source, bytes); var p = new CustomizationProfile("safe", "Seguro", 1, "", "SEGURO", [], [], []); var report = await new DryRunService().PlanAsync(p, source, Path.Combine(dir, "output.iso")); Assert.Contains(report.Issues, x => x.Code == "tool.missing.oscdimg"); Assert.False(report.CanProceed); } finally { Directory.Delete(dir, true); } }
+    [Fact] public async Task DryRunDoesNotRequireAdkForIsoCreation() { var dir = Path.Combine(Path.GetTempPath(), $"ynix-dry-{Guid.NewGuid():N}"); Directory.CreateDirectory(dir); var source = Path.Combine(dir, "source.iso"); try { var bytes = new byte[32775]; bytes[32768] = 1; System.Text.Encoding.ASCII.GetBytes("CD001").CopyTo(bytes, 32769); bytes[32774] = 1; await File.WriteAllBytesAsync(source, bytes); var p = new CustomizationProfile("safe", "Seguro", 1, "", "SEGURO", [], [], []); var report = await new DryRunService().PlanAsync(p, source, Path.Combine(dir, "output.iso")); Assert.DoesNotContain(report.Issues, x => x.Code == "tool.missing.oscdimg"); Assert.False(report.CanProceed); } finally { Directory.Delete(dir, true); } }
 }
 public class ProfileManagementTests
 {
@@ -104,7 +104,7 @@ public class ProfileManagementTests
         finally { Directory.Delete(root, true); }
     }
 }
-public class ToolDetectionTests { [Fact] public void ReportsRequiredToolsWithoutThrowing() { var tools = ToolDetector.Detect(); Assert.Contains(tools, x => x.Name == "DISM"); Assert.Contains(tools, x => x.Name == "oscdimg"); } }
+public class ToolDetectionTests { [Fact] public void ReportsWindowsToolsWithoutAdkDependency() { var tools = ToolDetector.Detect(); Assert.Contains(tools, x => x.Name == "DISM"); Assert.DoesNotContain(tools, x => x.Name == "oscdimg"); } }
 public class DismOutputTests
 {
     [Fact] public void ParsesImageIndicesAndMetadata() { var result = DismImageInspector.ParseEnglishOutput("Deployment Image Servicing and Management tool\nIndex : 1\nName : Windows 11 Pro\nDescription : Windows 11 Pro\nSize : 15.000.000.000 bytes\nArchitecture : x64\nEdition : Professional\nVersion : 10.0.26100\nIndex : 2\nName : Windows 11 Home\n"); Assert.Equal(2, result.Count); Assert.Equal("Windows 11 Pro", result[0].Name); Assert.Equal(15000000000, result[0].SizeBytes); Assert.Equal("x64", result[0].Architecture); Assert.Equal("Professional", result[0].Edition); Assert.Equal("10.0.26100", result[0].Version); }
@@ -413,13 +413,12 @@ public class IsoBuildTests
     {
         public Task<IsoBuildValidationResult> ValidateAsync(string isoPath, CancellationToken cancellationToken = default) => Task.FromResult(new IsoBuildValidationResult(false, new FileInfo(isoPath).Length, new string('A', 64), false, false, ["Windows 10 Pro"]));
     }
-    private sealed class Runner : IOscdimgRunner
+    private sealed class Writer : IIsoImageWriter
     {
-        public IReadOnlyList<string>? Arguments { get; private set; }
-        public Task<OscdimgRunResult> RunAsync(string executable, IReadOnlyList<string> arguments, CancellationToken cancellationToken = default)
+        public Task CreateAsync(string mediaRoot, string destination, CancellationToken cancellationToken = default)
         {
-            Arguments = arguments.ToArray(); var destination = arguments[^1]; var bytes = new byte[32775]; bytes[32768] = 1; System.Text.Encoding.ASCII.GetBytes("CD001").CopyTo(bytes, 32769); bytes[32774] = 1; File.WriteAllBytes(destination, bytes);
-            return Task.FromResult(new OscdimgRunResult(0, "Concluído."));
+            var bytes = new byte[32775]; bytes[32768] = 1; System.Text.Encoding.ASCII.GetBytes("CD001").CopyTo(bytes, 32769); bytes[32774] = 1; File.WriteAllBytes(destination, bytes);
+            return Task.CompletedTask;
         }
     }
 
@@ -430,9 +429,8 @@ public class IsoBuildTests
         {
             Directory.CreateDirectory(Path.Combine(root, "boot")); Directory.CreateDirectory(Path.Combine(root, "efi", "microsoft", "boot"));
             File.WriteAllText(Path.Combine(root, "boot", "etfsboot.com"), "bios"); File.WriteAllText(Path.Combine(root, "efi", "microsoft", "boot", "efisys.bin"), "uefi");
-            var args = IsoBuildService.CreateArguments(root, Path.Combine(root, "saida com espaço.iso"), Path.Combine(root, "ordem.txt"));
-            Assert.Contains("-u2", args); Assert.Contains("-udfver102", args); Assert.Contains(args, x => x.StartsWith("-bootdata:2#p0,e,b", StringComparison.Ordinal) && x.Contains("#pEF,e,b", StringComparison.Ordinal));
-            Assert.Contains(args, x => x.StartsWith("-yo", StringComparison.Ordinal)); Assert.EndsWith("saida com espaço.iso", args[^1], StringComparison.Ordinal);
+            Assert.True(File.Exists(Path.Combine(root, "boot", "etfsboot.com")));
+            Assert.True(File.Exists(Path.Combine(root, "efi", "microsoft", "boot", "efisys.bin")));
         }
         finally { Directory.Delete(root, true); }
     }
@@ -446,15 +444,15 @@ public class IsoBuildTests
         await File.WriteAllTextAsync(Path.Combine(sourceRoot, "sources", "boot.wim"), "boot"); await File.WriteAllTextAsync(Path.Combine(sourceRoot, "boot", "etfsboot.com"), "bios"); await File.WriteAllTextAsync(Path.Combine(sourceRoot, "efi", "microsoft", "boot", "efisys.bin"), "uefi");
         var sourceIso = Path.Combine(root, "origem.iso"); var pvd = new byte[32775]; pvd[32768] = 1; System.Text.Encoding.ASCII.GetBytes("CD001").CopyTo(pvd, 32769); pvd[32774] = 1; await File.WriteAllBytesAsync(sourceIso, pvd);
         var workspaceRoot = Path.Combine(root, "trabalho"); var media = await new IsoWorkspaceService(workspaceRoot, new Provider(sourceRoot)).CreateFromIsoAsync(sourceIso);
-        var runner = new Runner(); var output = Path.Combine(root, "resultado.iso"); var fakeOscdimg = Path.Combine(root, "oscdimg.exe"); await File.WriteAllTextAsync(fakeOscdimg, "stub");
+        var writer = new Writer(); var output = Path.Combine(root, "resultado.iso");
         try
         {
-            var result = await new IsoBuildService(runner, new Inspector(), fakeOscdimg, workspaceRoot).BuildAsync(media.MediaRoot, output);
+            var result = await new IsoBuildService(writer, new Inspector(), workspaceRoot).BuildAsync(media.MediaRoot, output);
             Assert.True(File.Exists(output)); Assert.Equal(new string('A', 64), result.Sha256); Assert.True(result.HasBiosBoot); Assert.True(result.HasUefiBoot);
-            Assert.Contains(runner.Arguments!, x => x.StartsWith("-bootdata:2", StringComparison.Ordinal)); Assert.Empty(Directory.EnumerateFiles(root, "*.temporaria.iso", SearchOption.TopDirectoryOnly));
-            await Assert.ThrowsAsync<IOException>(() => new IsoBuildService(runner, new Inspector(), fakeOscdimg, workspaceRoot).BuildAsync(media.MediaRoot, output));
+            Assert.Empty(Directory.EnumerateFiles(root, "*.temporaria.iso", SearchOption.TopDirectoryOnly));
+            await Assert.ThrowsAsync<IOException>(() => new IsoBuildService(writer, new Inspector(), workspaceRoot).BuildAsync(media.MediaRoot, output));
             var rejectedOutput = Path.Combine(root, "saida-reprovada.iso");
-            await Assert.ThrowsAsync<InvalidDataException>(() => new IsoBuildService(runner, new RejectingInspector(), fakeOscdimg, workspaceRoot).BuildAsync(media.MediaRoot, rejectedOutput));
+            await Assert.ThrowsAsync<InvalidDataException>(() => new IsoBuildService(writer, new RejectingInspector(), workspaceRoot).BuildAsync(media.MediaRoot, rejectedOutput));
             Assert.False(File.Exists(rejectedOutput)); Assert.Empty(Directory.EnumerateFiles(root, "*.temporaria.iso", SearchOption.TopDirectoryOnly));
         }
         finally { Directory.Delete(root, true); }

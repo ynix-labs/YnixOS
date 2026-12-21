@@ -36,7 +36,7 @@ public static class YnixServiceCollectionExtensions
         services.AddSingleton<IDismImageInspector, DismImageInspector>();
         services.AddSingleton<IDismCommandRunner, DismCommandRunner>();
         services.AddSingleton<IAdministratorProbe, WindowsAdministratorProbe>();
-        services.AddSingleton<IOscdimgRunner, OscdimgRunner>();
+        services.AddSingleton<IIsoImageWriter, WindowsIsoImageWriter>();
         services.AddSingleton<IFinalIsoInspector, FinalIsoInspector>();
         services.AddSingleton<IIsoMediaProvider, PowerShellIsoMediaProvider>();
         services.AddSingleton<ProfileService>();
@@ -49,7 +49,7 @@ public static class YnixServiceCollectionExtensions
         services.AddSingleton(sp => new UnattendMediaService(sp.GetRequiredService<UnattendService>(), workspace));
         services.AddSingleton<ProfileCustomizationService>();
         services.AddSingleton(sp => new IsoWorkspaceService(workspace, sp.GetRequiredService<IIsoMediaProvider>(), sp.GetRequiredService<ILogger<IsoWorkspaceService>>()));
-        services.AddSingleton(sp => new IsoBuildService(sp.GetRequiredService<IOscdimgRunner>(), sp.GetRequiredService<IFinalIsoInspector>(), workspaceRoot: workspace, logger: sp.GetRequiredService<ILogger<IsoBuildService>>()));
+        services.AddSingleton(sp => new IsoBuildService(sp.GetRequiredService<IIsoImageWriter>(), sp.GetRequiredService<IFinalIsoInspector>(), workspaceRoot: workspace, logger: sp.GetRequiredService<ILogger<IsoBuildService>>()));
         services.AddSingleton(sp => new ImageMountService(sp.GetRequiredService<IDismCommandRunner>(), sp.GetRequiredService<IAdministratorProbe>(), sp.GetRequiredService<IDismImageInspector>(), sp.GetRequiredService<ILogger<ImageMountService>>()));
         return services;
     }

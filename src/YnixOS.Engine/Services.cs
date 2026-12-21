@@ -166,8 +166,7 @@ public static class ToolDetector
     public static IReadOnlyList<ToolStatus> Detect()
     {
         var dism = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "dism.exe");
-        var oscdimg = new[] { Environment.GetEnvironmentVariable("OSCDIMG"), Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Windows Kits", "10", "Assessment and Deployment Kit", "Deployment Tools", "amd64", "Oscdimg", "oscdimg.exe"), Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Windows Kits", "10", "Assessment and Deployment Kit", "Deployment Tools", "arm64", "Oscdimg", "oscdimg.exe") }.FirstOrDefault(x => !string.IsNullOrWhiteSpace(x) && File.Exists(x));
-        return [new("DISM", File.Exists(dism), File.Exists(dism) ? dism : null, "Ferramenta de manutenção do Windows"), new("oscdimg", oscdimg is not null, oscdimg, "Ferramentas de Implantação do Windows ADK (criação de ISO)")];
+        return [new("DISM", File.Exists(dism), File.Exists(dism) ? dism : null, "Ferramenta de manutenção do Windows")];
     }
 }
 
