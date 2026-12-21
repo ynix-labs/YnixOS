@@ -47,7 +47,7 @@ Aplicar o perfil gera `autounattend.xml`, valida-o e grava-o uma única vez na r
 
 ## Aplicativos, compatibilidade e riscos
 
-O catálogo de remoção AppX, recursos opcionais, capabilities e dependências por edição/build ainda não está implementado. Portanto, qualquer lista `applications` não vazia é bloqueada; não há remoção por curinga ou correspondência parcial. Aplicativos protegidos são bloqueados por nome exato em português e inglês.
+O campo `applications` de perfis JSON continua bloqueado até que um catálogo compatível por edição/build possa ser validado. A guia **Componentes** é uma operação explícita separada: lista pacotes AppX provisionados da imagem offline montada e aceita remoção/adicionamento individual pelo DISM, sem curinga. Recursos opcionais, capabilities e dependências por edição/build ainda não são gerenciados nessa guia.
 
 O JSON atual ainda não contém campos executáveis de compatibilidade, recursos, dependências ou histórico. Os perfis `gaming-lite`, `developer`, `clean-everyday` e `custom` são pontos de partida; eles não afirmam que remoções ou otimizações de aplicativos estejam disponíveis. Perfil importado de terceiros nunca deve ser tratado como confiável apenas por ter passado pela validação estrutural.
 

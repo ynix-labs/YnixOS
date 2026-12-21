@@ -30,7 +30,8 @@
 - [ ] Validar XML com Windows SIM para uma compilação alvo.
 
 ## P1 — personalizações
-- [ ] Catálogo revisado de AppX, recursos e capabilities com regras de compatibilidade/proteção.
+- [x] Listar/remover pacotes AppX provisionados e adicionar APPX/MSIX em cópia WIM/ESD montada, com dependências/licença opcionais.
+- [ ] Catálogo de recursos opcionais e capabilities com regras de compatibilidade por edição/build; verificar pacotes críticos antes de oferecer remoção ampla.
 - [x] Aplicar configurações suportadas de idioma, região, teclado, fuso, nome e arquitetura via XML autônomo validado na cópia da mídia; remoção de aplicativos ainda bloqueada até existir catálogo compatível.
 - [ ] Transação de registro offline, backups e reversão.
 - [ ] Matriz Windows por edição/build/arquitetura e documentação de suporte.

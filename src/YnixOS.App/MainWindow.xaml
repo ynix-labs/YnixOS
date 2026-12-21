@@ -172,6 +172,48 @@
                         </WrapPanel>
                     </Grid></ScrollViewer>
                 </TabItem>
+                <TabItem Header="Componentes">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" CanContentScroll="False">
+                    <Grid Margin="12">
+                        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                        <GroupBox Header="Imagem Windows da cópia preparada" Margin="0,0,0,8">
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="76"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <TextBox Text="{Binding ComponentImagePath, UpdateSourceTrigger=PropertyChanged}" IsReadOnly="True" ToolTip="Selecione sources\\install.wim ou install.esd dentro da cópia preparada"/>
+                                <Button Grid.Column="1" Content="Selecionar WIM/ESD…" Click="ChooseComponentImage_Click"/>
+                                <TextBox Grid.Column="2" Text="{Binding ComponentImageIndex, UpdateSourceTrigger=PropertyChanged}" ToolTip="Índice da edição do Windows"/>
+                                <Button Grid.Column="3" Content="Montar cópia" Command="{Binding MountComponentsCommand}"/>
+                            </Grid>
+                        </GroupBox>
+                        <TextBlock Grid.Row="1" Text="{Binding ComponentSessionStatus}" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                        <DataGrid Grid.Row="2" ItemsSource="{Binding ProvisionedPackages}" AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="False" HeadersVisibility="Column" GridLinesVisibility="Horizontal" Background="#111720" Foreground="#ECF4FA" BorderBrush="{StaticResource Stroke}" RowBackground="#151B24" AlternatingRowBackground="#1A202A" MinHeight="140">
+                            <DataGrid.Columns>
+                                <DataGridCheckBoxColumn Header="Remover" Binding="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}" Width="72"/>
+                                <DataGridTextColumn Header="Aplicativo provisionado" Binding="{Binding Name}" IsReadOnly="True" Width="190"/>
+                                <DataGridTextColumn Header="Identificador do pacote" Binding="{Binding PackageName}" IsReadOnly="True" Width="*"/>
+                                <DataGridTextColumn Header="Estado" Binding="{Binding State}" IsReadOnly="True" Width="105"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <StackPanel Grid.Row="3" Margin="0,8,0,0">
+                            <WrapPanel>
+                                <Button Content="Atualizar lista" Command="{Binding RefreshComponentsCommand}"/>
+                                <Button Content="Remover selecionados da cópia" Command="{Binding RemoveComponentsCommand}"/>
+                                <Button Content="Adicionar AppX/MSIX…" Click="ChooseComponentPackage_Click"/>
+                                <Button Content="Adicionar pacote" Command="{Binding AddComponentCommand}"/>
+                            </WrapPanel>
+                            <TextBox Text="{Binding ComponentPackagePath, UpdateSourceTrigger=PropertyChanged}" IsReadOnly="True" ToolTip="Pacote APPX, MSIX ou bundle selecionado"/>
+                            <TextBox Text="{Binding ComponentDependencies, UpdateSourceTrigger=PropertyChanged}" ToolTip="Dependências opcionais, separadas por ponto e vírgula"/>
+                            <TextBox Text="{Binding ComponentLicensePath, UpdateSourceTrigger=PropertyChanged}" IsReadOnly="True" ToolTip="Licença XML opcional; sem licença, o DISM tentará provisionamento sem licença"/>
+                            <WrapPanel>
+                                <Button Content="Dependências…" Click="ChooseComponentDependencies_Click"/>
+                                <Button Content="Licença XML…" Click="ChooseComponentLicense_Click"/>
+                                <Button Content="Confirmar e aplicar à cópia" Click="ConfirmComponents_Click"/>
+                                <Button Content="Descartar alterações" Click="DiscardComponents_Click"/>
+                            </WrapPanel>
+                            <TextBlock Text="Abra o YnixOS como administrador para montar a imagem. As alterações ficam numa cópia isolada até Confirmar; a mídia original não é alterada. O DISM pode rejeitar pacotes exigidos pela edição do Windows; nenhum curinga é usado." Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                        </StackPanel>
+                    </Grid></ScrollViewer>
+                </TabItem>
                 <TabItem Header="Relatório">
                     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" CanContentScroll="False">
                     <Grid Margin="12">

@@ -22,9 +22,19 @@ public sealed class AsyncCommand(Func<Task> execute) : ICommand
     public async void Execute(object? parameter) { if (_running) return; _running = true; CanExecuteChanged?.Invoke(this, EventArgs.Empty); try { await execute(); } finally { _running = false; CanExecuteChanged?.Invoke(this, EventArgs.Empty); } }
 }
 
+public sealed class SelectableAppPackage(ProvisionedAppPackage package) : ObservableObject
+{
+    private bool _isSelected;
+    public string Name => package.Name;
+    public string PackageName => package.PackageName;
+    public string State => package.State;
+    public bool IsSelected { get => _isSelected; set => Set(ref _isSelected, value); }
+}
+
 public sealed class BuilderViewModel : ObservableObject
 {
     public System.Collections.ObjectModel.ObservableCollection<string> RecentLogs { get; } = [];
+    public System.Collections.ObjectModel.ObservableCollection<SelectableAppPackage> ProvisionedPackages { get; } = [];
     private string _isoPath = ""; private string _usbSourceDirectory = ""; private string _outputPath = ""; private string _answerFilePath = ""; private string _mediaDirectory = ""; private string _uiLanguage = "pt-BR"; private string _userLocale = "pt-BR"; private string _inputLocale = "0416:00000416"; private string _timeZone = "E. South America Standard Time"; private string _computerName = ""; private string _architecture = "x64"; private string _status = "Pronto. Selecione uma ISO para analisar."; private string _report = "Nenhuma imagem foi analisada ainda."; private CustomizationProfile? _selectedProfile;
     private readonly string _profileDirectory = Path.Combine(AppContext.BaseDirectory, "profiles");
     private readonly StructuredFileLogger _logger;
@@ -37,11 +47,16 @@ public sealed class BuilderViewModel : ObservableObject
     private readonly ProfileCustomizationService _profileCustomization;
     private readonly IsoWorkspaceService _isoWorkspace;
     private readonly IsoBuildService _isoBuild;
-    public BuilderViewModel(StructuredFileLogger logger, ProfileService profiles, IsoInspectionService isoInspection, DryRunService dryRun, UnattendService unattend, UnattendFileService unattendFiles, UnattendMediaService unattendMedia, ProfileCustomizationService profileCustomization, IsoWorkspaceService isoWorkspace, IsoBuildService isoBuild)
+    private readonly ImageMountService _imageMount;
+    private readonly ProvisionedAppService _provisionedApps;
+    private MountedImageSession? _mountedImage;
+    private string _componentImagePath = ""; private string _componentImageIndex = "1"; private string _componentPackagePath = ""; private string _componentDependencies = ""; private string _componentLicensePath = ""; private string _componentSessionStatus = "Nenhuma imagem montada.";
+    public BuilderViewModel(StructuredFileLogger logger, ProfileService profiles, IsoInspectionService isoInspection, DryRunService dryRun, UnattendService unattend, UnattendFileService unattendFiles, UnattendMediaService unattendMedia, ProfileCustomizationService profileCustomization, IsoWorkspaceService isoWorkspace, IsoBuildService isoBuild, ImageMountService imageMount, ProvisionedAppService provisionedApps)
     {
-        _logger = logger; _profiles = profiles; _isoInspection = isoInspection; _dryRun = dryRun; _unattend = unattend; _unattendFiles = unattendFiles; _unattendMedia = unattendMedia; _profileCustomization = profileCustomization; _isoWorkspace = isoWorkspace; _isoBuild = isoBuild;
+        _logger = logger; _profiles = profiles; _isoInspection = isoInspection; _dryRun = dryRun; _unattend = unattend; _unattendFiles = unattendFiles; _unattendMedia = unattendMedia; _profileCustomization = profileCustomization; _isoWorkspace = isoWorkspace; _isoBuild = isoBuild; _imageMount = imageMount; _provisionedApps = provisionedApps;
         RecentLogs.Add($"{DateTime.Now:HH:mm:ss}  Aplicativo iniciado  ·  pronto");
         InspectIsoCommand = new AsyncCommand(InspectIsoAsync); ValidateProfileCommand = new AsyncCommand(ValidateProfileAsync); ApplyProfileCommand = new AsyncCommand(ApplyProfileAsync); DryRunCommand = new AsyncCommand(RunDryRunAsync); GenerateUnattendCommand = new AsyncCommand(GenerateUnattendAsync); ValidateUnattendCommand = new AsyncCommand(ValidateUnattendAsync); ApplyUnattendCommand = new AsyncCommand(ApplyUnattendAsync); PrepareMediaCommand = new AsyncCommand(PrepareMediaAsync); PrepareUsbMediaCommand = new AsyncCommand(PrepareUsbMediaAsync); BuildIsoCommand = new AsyncCommand(BuildIsoAsync);
+        MountComponentsCommand = new AsyncCommand(MountComponentsAsync); RefreshComponentsCommand = new AsyncCommand(RefreshComponentsAsync); RemoveComponentsCommand = new AsyncCommand(RemoveComponentsAsync); AddComponentCommand = new AsyncCommand(AddComponentAsync); ConfirmComponentsCommand = new AsyncCommand(() => FinishComponentsAsync(true)); DiscardComponentsCommand = new AsyncCommand(() => FinishComponentsAsync(false));
     }
     public System.Collections.ObjectModel.ObservableCollection<CustomizationProfile> Profiles { get; } = [];
     public string IsoPath { get => _isoPath; set => Set(ref _isoPath, value); }
@@ -57,6 +72,13 @@ public sealed class BuilderViewModel : ObservableObject
     public string Architecture { get => _architecture; set => Set(ref _architecture, value); }
     public string Status { get => _status; set => Set(ref _status, value); }
     public string Report { get => _report; set => Set(ref _report, value); }
+    public string ComponentImagePath { get => _componentImagePath; set => Set(ref _componentImagePath, value); }
+    public string ComponentImageIndex { get => _componentImageIndex; set => Set(ref _componentImageIndex, value); }
+    public string ComponentPackagePath { get => _componentPackagePath; set => Set(ref _componentPackagePath, value); }
+    public string ComponentDependencies { get => _componentDependencies; set => Set(ref _componentDependencies, value); }
+    public string ComponentLicensePath { get => _componentLicensePath; set => Set(ref _componentLicensePath, value); }
+    public string ComponentSessionStatus { get => _componentSessionStatus; private set => Set(ref _componentSessionStatus, value); }
+    public bool HasMountedComponentsImage => _mountedImage is { State: MountedImageState.Montada };
     public CustomizationProfile? SelectedProfile { get => _selectedProfile; set { if (Set(ref _selectedProfile, value)) Raise(nameof(ProfileSummary)); } }
     public string ProfileSummary => SelectedProfile is null ? "Nenhum perfil carregado." : $"{SelectedProfile.Description}\nRisco: {RiskPt(SelectedProfile.RiskLevel)} · Versão {SelectedProfile.Version}";
     public string ToolSummary => string.Join("    ·    ", ToolDetector.Detect().Select(t => $"{t.Name}: {(t.Available ? "disponível" : "não encontrado")}"));
@@ -70,6 +92,12 @@ public sealed class BuilderViewModel : ObservableObject
     public ICommand PrepareMediaCommand { get; }
     public ICommand PrepareUsbMediaCommand { get; }
     public ICommand BuildIsoCommand { get; }
+    public ICommand MountComponentsCommand { get; }
+    public ICommand RefreshComponentsCommand { get; }
+    public ICommand RemoveComponentsCommand { get; }
+    public ICommand AddComponentCommand { get; }
+    public ICommand ConfirmComponentsCommand { get; }
+    public ICommand DiscardComponentsCommand { get; }
 
     public async Task LoadProfilesAsync()
     {
@@ -82,6 +110,146 @@ public sealed class BuilderViewModel : ObservableObject
         }
         SelectedProfile = Profiles.FirstOrDefault();
         if (Profiles.Count == 0) Status = "Nenhum perfil válido foi encontrado.";
+    }
+
+    private async Task MountComponentsAsync()
+    {
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        try
+        {
+            if (_mountedImage is { State: MountedImageState.Montada }) throw new InvalidOperationException("Finalize ou descarte a sessão de manutenção atual primeiro.");
+            if (!int.TryParse(ComponentImageIndex, out var index) || index < 1) throw new ArgumentException("Informe um índice de imagem válido, maior que zero.");
+            ValidateImageIsInManagedMedia(ComponentImagePath);
+            ComponentSessionStatus = "Montando uma cópia isolada. O Windows pode solicitar elevação…";
+            var work = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "YnixOS Builder", "work");
+            Directory.CreateDirectory(work);
+            _mountedImage = await _imageMount.PrepareAndMountAsync(ComponentImagePath, index, work);
+            ComponentSessionStatus = $"Imagem montada para edição: índice {index}. A mídia selecionada permanece preservada.";
+            await RefreshComponentsCoreAsync();
+            Raise(nameof(HasMountedComponentsImage));
+            Status = "Lista de aplicativos provisionados carregada da cópia de trabalho.";
+            await LogAsync("componentes-montar", watch, "success", null);
+        }
+        catch (Exception ex) { ComponentSessionStatus = MensagemPt(ex.Message); Status = "Falha ao montar a imagem: " + MensagemPt(ex.Message); await LogAsync("componentes-montar", watch, "failed", ex.GetType().Name); }
+    }
+
+    private async Task RefreshComponentsAsync()
+    {
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        try { await RefreshComponentsCoreAsync(); Status = $"{ProvisionedPackages.Count} pacote(s) AppX provisionado(s) encontrados."; await LogAsync("componentes-listar", watch, "success", null); }
+        catch (Exception ex) { Status = "Falha ao listar aplicativos: " + MensagemPt(ex.Message); await LogAsync("componentes-listar", watch, "failed", ex.GetType().Name); }
+    }
+
+    private async Task RefreshComponentsCoreAsync()
+    {
+        if (_mountedImage is not { State: MountedImageState.Montada }) throw new InvalidOperationException("Monte uma cópia de imagem primeiro.");
+        var packages = await _provisionedApps.ListAsync(_mountedImage.MountDirectory);
+        ProvisionedPackages.Clear();
+        foreach (var package in packages) ProvisionedPackages.Add(new(package));
+    }
+
+    private async Task RemoveComponentsAsync()
+    {
+        var selected = ProvisionedPackages.Where(x => x.IsSelected).ToArray();
+        if (selected.Length == 0) { Status = "Marque ao menos um aplicativo para remover da cópia."; return; }
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        try
+        {
+            if (_mountedImage is not { State: MountedImageState.Montada }) throw new InvalidOperationException("Monte uma cópia de imagem primeiro.");
+            foreach (var package in selected) await _provisionedApps.RemoveAsync(_mountedImage.MountDirectory, package.PackageName);
+            await RefreshComponentsCoreAsync();
+            Status = $"{selected.Length} pacote(s) removido(s) da cópia montada. Confirme a sessão para gravar no WIM de trabalho.";
+            await LogAsync("componentes-remover", watch, "success", null);
+        }
+        catch (Exception ex) { Status = "Falha ao remover aplicativos: " + MensagemPt(ex.Message); await LogAsync("componentes-remover", watch, "failed", ex.GetType().Name); }
+    }
+
+    private async Task AddComponentAsync()
+    {
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        try
+        {
+            if (_mountedImage is not { State: MountedImageState.Montada }) throw new InvalidOperationException("Monte uma cópia de imagem primeiro.");
+            var dependencies = ComponentDependencies.Split([';', '\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            await _provisionedApps.AddAsync(_mountedImage.MountDirectory, ComponentPackagePath, dependencies, string.IsNullOrWhiteSpace(ComponentLicensePath) ? null : ComponentLicensePath);
+            await RefreshComponentsCoreAsync();
+            Status = "Pacote provisionado na cópia montada. Confirme a sessão para gravar no WIM de trabalho.";
+            await LogAsync("componentes-adicionar", watch, "success", null);
+        }
+        catch (Exception ex) { Status = "Falha ao adicionar o pacote: " + MensagemPt(ex.Message); await LogAsync("componentes-adicionar", watch, "failed", ex.GetType().Name); }
+    }
+
+    private async Task FinishComponentsAsync(bool commit)
+    {
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        try
+        {
+            if (_mountedImage is not { State: MountedImageState.Montada } session) throw new InvalidOperationException("Não há sessão de manutenção montada.");
+            if (commit)
+            {
+                await session.ConfirmarAsync();
+                var appliedPath = await PublishEditedImageAsync(session.WorkingImagePath, ComponentImagePath);
+                ComponentSessionStatus = $"Alterações confirmadas na cópia preparada: {appliedPath}";
+                Status = "Imagem de instalação atualizada na cópia preparada. A origem original não foi alterada.";
+                Report = $"Manutenção de imagem concluída.\nÍndice: {session.Index}\nImagem atualizada: {appliedPath}\n\nPróxima etapa: gere a nova ISO a partir da cópia preparada.";
+            }
+            else
+            {
+                await session.DescartarAsync();
+                ComponentSessionStatus = "Alterações descartadas. A imagem de origem e a cópia preparada não foram atualizadas.";
+                Status = "Sessão descartada sem publicar as alterações.";
+            }
+            Raise(nameof(HasMountedComponentsImage));
+            await LogAsync(commit ? "componentes-confirmar" : "componentes-descartar", watch, "success", null);
+        }
+        catch (Exception ex)
+        {
+            if (_mountedImage is { State: MountedImageState.Confirmada } finalized && File.Exists(finalized.WorkingImagePath))
+            {
+                ComponentSessionStatus = "O DISM confirmou as alterações, mas a publicação na cópia falhou. O WIM de trabalho foi preservado.";
+                Report = $"A imagem foi confirmada pelo DISM, mas não foi copiada para a mídia preparada.\nWIM de trabalho preservado em: {finalized.WorkingImagePath}\nErro: {MensagemPt(ex.Message)}";
+            }
+            else ComponentSessionStatus = "Sessão mantida para recuperação: " + MensagemPt(ex.Message);
+            Status = "Falha ao finalizar manutenção: " + MensagemPt(ex.Message);
+            await LogAsync(commit ? "componentes-confirmar" : "componentes-descartar", watch, "failed", ex.GetType().Name);
+        }
+    }
+
+    private void ValidateImageIsInManagedMedia(string path)
+    {
+        if (string.IsNullOrWhiteSpace(MediaDirectory) || !Directory.Exists(MediaDirectory)) throw new DirectoryNotFoundException("Prepare uma cópia da mídia na aba Instalação antes de selecionar o WIM/ESD.");
+        var mediaRoot = Path.GetFullPath(MediaDirectory).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        var full = Path.GetFullPath(path);
+        if (!full.StartsWith(mediaRoot, StringComparison.OrdinalIgnoreCase)) throw new UnauthorizedAccessException("Selecione install.wim/install.esd dentro da cópia preparada da mídia; a pasta de origem não será alterada.");
+        if (!new[] { ".wim", ".esd" }.Contains(Path.GetExtension(full), StringComparer.OrdinalIgnoreCase)) throw new InvalidDataException("Selecione um arquivo install.wim ou install.esd.");
+    }
+
+    private static async Task<string> PublishEditedImageAsync(string workingWim, string originalPath)
+    {
+        var original = Path.GetFullPath(originalPath);
+        var directory = Path.GetDirectoryName(original)!;
+        var staged = Path.Combine(directory, $".install.{Guid.NewGuid():N}.temporario.wim");
+        try
+        {
+            await using (var input = new FileStream(workingWim, FileMode.Open, FileAccess.Read, FileShare.Read, 4 * 1024 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan))
+            await using (var output = new FileStream(staged, FileMode.CreateNew, FileAccess.Write, FileShare.None, 4 * 1024 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan))
+            { await input.CopyToAsync(output); await output.FlushAsync(); }
+            if (Path.GetExtension(original).Equals(".wim", StringComparison.OrdinalIgnoreCase))
+            {
+                File.Move(staged, original, true);
+                return original;
+            }
+            var wimDestination = Path.Combine(directory, "install.wim");
+            if (File.Exists(wimDestination)) throw new IOException("A cópia já contém install.wim. Escolha o WIM como imagem de manutenção para evitar substituir uma instalação existente.");
+            var backupRoot = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "YnixOS Builder", "origens-preservadas", Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(backupRoot);
+            var backup = Path.Combine(backupRoot, Path.GetFileName(original));
+            File.Move(staged, wimDestination);
+            try { File.Copy(original, backup, false); File.Delete(original); }
+            catch { if (File.Exists(wimDestination)) File.Delete(wimDestination); throw; }
+            return wimDestination;
+        }
+        finally { if (File.Exists(staged)) File.Delete(staged); }
     }
 
     private async Task InspectIsoAsync()

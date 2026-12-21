@@ -4,11 +4,12 @@ Ferramenta de engenharia de imagens do Windows, desenvolvida em C#/.NET 10, WPF 
 
 ## O que já está implementado
 
-- Interface WPF em português do Brasil organizada nas guias Mídia, Perfil, Instalação e Relatório. Os campos se reorganizam conforme a largura da janela; as opções de instalação cabem juntas em 1360×768 e o relatório usa uma área compacta com rolagem interna quando necessário. A barra superior mantém os controles de minimizar, maximizar/restaurar e fechar.
-- Carregamento e validação dos perfis JSON iniciais. Remoções de aplicativos e mudanças de registro são bloqueadas até existir catálogo revisado; configurações de idioma, teclado, fuso, nome e arquitetura são suportadas.
+- Interface WPF em português do Brasil organizada nas guias Mídia, Perfil, Instalação, Componentes e Relatório. Os campos se reorganizam conforme a largura da janela; as opções usam rolagem interna em janelas menores e o log permanece visível no rodapé.
+- Carregamento e validação dos perfis JSON iniciais. Configurações de idioma, teclado, fuso, nome e arquitetura são suportadas; a gestão de aplicativos provisionados fica na guia Componentes.
 - CLI em PT-BR para detectar ferramentas, validar/aplicar perfis, simular alterações, analisar imagens WIM/ESD com DISM, preparar cópia de ISO ou pasta de instalação de pendrive, validar XML autônomo, montar/confirmar/descartar imagens de trabalho e reconstruir ISO.
 - CLI de perfis permite importar, exportar, duplicar e comparar arquivos JSON validados, sempre sem sobrescrever arquivos existentes.
-- Perfis aplicam idioma, região, teclado, fuso horário, nome do computador e arquitetura por `autounattend.xml` restrito e validado, sem sobrescrever arquivos na cópia gerenciada. Remoção AppX continua bloqueada até existir catálogo compatível por build/edição.
+- Perfis aplicam idioma, região, teclado, fuso horário, nome do computador e arquitetura por `autounattend.xml` restrito e validado, sem sobrescrever arquivos na cópia gerenciada.
+- A guia Componentes monta uma cópia privada WIM/ESD, lista todos os pacotes AppX provisionados que o DISM identifica, remove os selecionados e provisiona APPX/MSIX/bundles com dependências e licença XML opcionais. As alterações só chegam à cópia preparada depois de confirmar a sessão; descartar abandona as alterações. A mídia original não é modificada.
 - Inspeção de ISO 9660 e UDF com SHA-256. A análise monta a origem temporariamente para leitura, encontra `sources\\install.wim`/`install.esd`, consulta índices/edições/arquitetura/versão com DISM, verifica arquivos comuns de boot BIOS/UEFI e solicita desmontagem em `finally`.
 - Logs JSON Lines estruturados, com rotação limitada e exportação ZIP. O Dry Run lê somente metadados do arquivo e descritores ISO/UDF, sem calcular hash completo nem montar a imagem; a inspeção explícita calcula SHA-256 e monta a origem em modo somente leitura. O mecanismo de montagem DISM protege a origem usando cópia de trabalho; ESD é exportado para WIM antes da montagem e há recuperação de sessão registrada.
 - Preparação de área de trabalho isolada a partir de ISO, formulário PT-BR para gerar XML seguro de idioma/região/teclado/fuso/nome/arquitetura, aplicação atômica de `autounattend.xml` validado e reconstrução com argumentos BIOS/UEFI tipados e inspeção estrutural antes da publicação do arquivo final.
@@ -17,11 +18,11 @@ A interface inicia maximizada na área útil do monitor e mantém os controles p
 
 ## O que falta
 
-Catálogo revisado de componentes AppX, alterações offline de registro, validação do XML com Windows SIM, teste de inicialização em VM e execução integral com ISO real e `oscdimg`. A geração de ISO requer Windows ADK, ausente neste ambiente. Não use esta versão para produzir mídia personalizada sem esses testes.
+Inventário e operação sobre recursos opcionais e capabilities do Windows, alterações offline de registro, validação do XML com Windows SIM e matriz de compatibilidade por edição/build. A guia Componentes cobre pacotes AppX provisionados; o DISM pode rejeitar pacotes necessários ou incompatíveis com a edição selecionada.
 
 ## Requisitos
 
-Windows 10/11 x64, SDK .NET 10 (10.0.404 usado nesta sessão), Windows PowerShell, DISM e Git. A inspeção de ISO usa `Mount-DiskImage` e exige permissões disponíveis para a conta atual. A manutenção de imagens exige elevação. A criação de ISO requer `oscdimg` do Windows ADK; essa ferramenta não foi detectada neste ambiente.
+Windows 10/11 x64, SDK .NET 10, Windows PowerShell e DISM. A inspeção de ISO usa `Mount-DiskImage` e exige permissões disponíveis para a conta atual. A manutenção de imagens exige elevação. A geração de ISO usa atualmente `oscdimg` do Windows ADK.
 
 ## Compilar e executar
 

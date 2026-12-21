@@ -41,6 +41,7 @@ public static class YnixServiceCollectionExtensions
         services.AddSingleton<IIsoMediaProvider, PowerShellIsoMediaProvider>();
         services.AddSingleton<ProfileService>();
         services.AddSingleton<ImageInspector>();
+        services.AddSingleton<ProvisionedAppService>();
         services.AddSingleton<IsoInspectionService>();
         services.AddSingleton<DryRunService>();
         services.AddSingleton<UnattendService>();
