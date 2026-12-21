@@ -10,6 +10,7 @@
 - [x] XML autônomo restrito validado e aplicado atomicamente a cópia gerenciada de mídia.
 - [x] Preparar mídia a partir de uma pasta de instalação do pendrive em cópia local validada, preservando a origem e ignorando links de reanálise.
 - [x] Preparar a raiz completa do pendrive x64/x86 em cópia local; hashes dos ESDs copiados coincidem com os arquivos de origem e BIOS/UEFI foram encontrados.
+- [x] Preparação recusa o manifesto se o hash do ESD/WIM da cópia divergir do arquivo de origem.
 - [x] Formulário desktop gera XML autônomo PT-BR com valores editáveis e validação estrutural antes de gravar; compatibilidade por compilação Windows ainda pendente de Windows SIM.
 - [x] Preparação de área de trabalho isolada com manifesto e proteção contra links de reanálise.
 - [x] Ciclo DISM implementado com cópia, exportação ESD→WIM, montagem, confirmação/descarte e recuperação de sessão; o ciclo completo com DISM real ainda precisa ser executado em cópia de laboratório.

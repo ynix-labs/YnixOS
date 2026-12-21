@@ -117,6 +117,7 @@ public sealed class IsoWorkspaceService
         if (new DriveInfo(Path.GetPathRoot(source)!).DriveType == DriveType.Removable && Path.GetPathRoot(source)!.Equals(Path.GetPathRoot(_workspaceRoot), StringComparison.OrdinalIgnoreCase))
             throw new UnauthorizedAccessException("A cópia de trabalho deve ficar fora da unidade removível de origem.");
         ValidateInstallationMediaDirectory(source);
+        var sourceImageHash = await ComputeSha256Async(FindInstallImage(source), cancellationToken);
 
         long sourceBytes = 0;
         foreach (var file in EnumerateRegularFiles(source)) sourceBytes = checked(sourceBytes + new FileInfo(file).Length);
@@ -132,9 +133,10 @@ public sealed class IsoWorkspaceService
             await CopyTreeAsync(source, mediaRoot, cancellationToken);
             ValidateInstallationMediaDirectory(mediaRoot);
             var installImage = FindInstallImage(mediaRoot);
-            await using var stream = new FileStream(installImage, FileMode.Open, FileAccess.Read, FileShare.Read, 1024 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
-            var imageSha256 = Convert.ToHexString(await SHA256.HashDataAsync(stream, cancellationToken));
-            var manifest = new IsoWorkspaceManifest(1, source, imageSha256, DateTimeOffset.UtcNow, "preparada");
+            var copiedImageHash = await ComputeSha256Async(installImage, cancellationToken);
+            if (!sourceImageHash.Equals(copiedImageHash, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("O hash do install.wim/install.esd copiado não corresponde à origem; a cópia incompleta foi rejeitada.");
+            var manifest = new IsoWorkspaceManifest(1, source, sourceImageHash, DateTimeOffset.UtcNow, "preparada");
             var marker = Path.Combine(mediaRoot, ManifestName);
             await using (var manifestStream = new FileStream(marker, FileMode.CreateNew, FileAccess.Write, FileShare.None, 16 * 1024, FileOptions.Asynchronous | FileOptions.WriteThrough))
             {
@@ -158,6 +160,12 @@ public sealed class IsoWorkspaceService
             .SelectMany(folder => new[] { Path.Combine(root, folder, "install.wim"), Path.Combine(root, folder, "install.esd") })
             .FirstOrDefault(File.Exists);
         return path ?? throw new InvalidDataException("A mídia preparada não contém install.wim nem install.esd.");
+    }
+
+    private static async Task<string> ComputeSha256Async(string path, CancellationToken cancellationToken)
+    {
+        await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 1024 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
+        return Convert.ToHexString(await SHA256.HashDataAsync(stream, cancellationToken));
     }
 
     private static IEnumerable<string> EnumerateRegularFiles(string root)

@@ -212,7 +212,8 @@ public class UsbFolderWorkspaceTests
             var result = await new IsoWorkspaceService(workspaceRoot: workspace).CreateFromDirectoryAsync(source);
             var manifest = await IsoWorkspaceService.ValidateWorkspaceAsync(result.MediaRoot, workspace);
             Assert.Equal(Path.GetFullPath(source), manifest.SourceIso);
-            Assert.Equal(64, manifest.SourceSha256.Length);
+            await using var sourceImage = File.OpenRead(Path.Combine(source, "sources", "install.esd"));
+            Assert.Equal(Convert.ToHexString(await System.Security.Cryptography.SHA256.HashDataAsync(sourceImage)), manifest.SourceSha256);
             Assert.Equal(await File.ReadAllTextAsync(Path.Combine(source, "sources", "install.esd")), await File.ReadAllTextAsync(Path.Combine(result.MediaRoot, "sources", "install.esd")));
             Assert.True(File.Exists(Path.Combine(source, "setup.exe")));
             Assert.True(File.Exists(Path.Combine(result.MediaRoot, "boot", "etfsboot.com")));
