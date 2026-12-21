@@ -23,7 +23,9 @@ public sealed class WindowsIsoImageWriter : IIsoImageWriter
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("A geração de ISO usa o componente de imagem incluído no Windows.");
+#pragma warning disable CA1416
         var image = Activator.CreateInstance(Type.GetTypeFromProgID("IMAPI2FS.MsftFileSystemImage")!) ?? throw new InvalidOperationException("O componente de imagem do Windows não iniciou.");
+#pragma warning restore CA1416
         try
         {
             dynamic fsi = image;
@@ -62,7 +64,9 @@ public sealed class WindowsIsoImageWriter : IIsoImageWriter
 
     private static object CreateBootOptions(string path, int platform)
     {
+#pragma warning disable CA1416
         dynamic boot = Activator.CreateInstance(Type.GetTypeFromProgID("IMAPI2FS.BootOptions")!)!;
+#pragma warning restore CA1416
         boot.PlatformId = platform;
         boot.Emulation = NoEmulation;
         boot.AssignBootImage(CreateMemoryStream(File.ReadAllBytes(path)));

@@ -73,8 +73,18 @@ public sealed class IsoWorkspaceService
         var required = checked(info.SizeBytes + Math.Max(2L * 1024 * 1024 * 1024, info.SizeBytes / 2));
         if (drive.AvailableFreeSpace < required) throw new IOException($"Espaço insuficiente para preparar uma cópia isolada. Necessário estimado: {required:N0} bytes; disponível: {drive.AvailableFreeSpace:N0} bytes.");
 
-        var mediaRoot = Path.Combine(_workspaceRoot, "midia-" + Guid.NewGuid().ToString("N"));
+        var mediaRoot = GetStableWorkspacePath(source);
         Directory.CreateDirectory(mediaRoot);
+        var marker = Path.Combine(mediaRoot, ManifestName);
+        var existingManifest = await TryReadManifestAsync(marker, cancellationToken);
+        if (existingManifest is { State: "preparada" } && existingManifest.SourceIso.Equals(source, StringComparison.OrdinalIgnoreCase) &&
+            existingManifest.SourceSha256.Equals(info.Sha256, StringComparison.OrdinalIgnoreCase))
+        {
+            _logger?.LogInformation("A cópia completa da ISO já existe; reutilizando a área de trabalho.");
+            return new(mediaRoot, existingManifest);
+        }
+        var manifest = new IsoWorkspaceManifest(1, source, info.Sha256, DateTimeOffset.UtcNow, "copiando");
+        await WriteManifestAsync(marker, manifest, cancellationToken);
         try
         {
             var sourceRoot = await _provider.MountReadOnlyAsync(source, cancellationToken);
@@ -87,7 +97,6 @@ public sealed class IsoWorkspaceService
         {
             try { await _provider.DismountAsync(source, CancellationToken.None); }
             catch (Exception cleanupError) { throw new AggregateException("A cópia falhou e a ISO não pôde ser desmontada; a pasta parcial foi mantida para inspeção.", operationError, cleanupError); }
-            if (Directory.Exists(mediaRoot)) Directory.Delete(mediaRoot, true);
             throw;
         }
         try { await _provider.DismountAsync(source, CancellationToken.None); }
@@ -95,14 +104,8 @@ public sealed class IsoWorkspaceService
         {
             throw new IOException("A cópia foi criada, mas a ISO de origem não pôde ser desmontada. A área de trabalho foi preservada e ainda não pode ser usada.", cleanupError);
         }
-        var manifest = new IsoWorkspaceManifest(1, source, info.Sha256, DateTimeOffset.UtcNow, "preparada");
-        var marker = Path.Combine(mediaRoot, ManifestName);
-        await using (var stream = new FileStream(marker, FileMode.CreateNew, FileAccess.Write, FileShare.None, 16 * 1024, FileOptions.Asynchronous | FileOptions.WriteThrough))
-        {
-            await JsonSerializer.SerializeAsync(stream, manifest, cancellationToken: cancellationToken);
-            await stream.FlushAsync(cancellationToken);
-            stream.Flush(true);
-        }
+        manifest = manifest with { State = "preparada" };
+        await WriteManifestAsync(marker, manifest, cancellationToken);
         _logger?.LogInformation("A mídia foi copiada, validada e a origem foi desmontada.");
         return new(mediaRoot, manifest);
     }
@@ -126,32 +129,28 @@ public sealed class IsoWorkspaceService
         var required = checked(sourceBytes + Math.Max(2L * 1024 * 1024 * 1024, sourceBytes / 2));
         if (drive.AvailableFreeSpace < required) throw new IOException($"Espaço insuficiente para preparar uma cópia isolada. Necessário estimado: {required:N0} bytes; disponível: {drive.AvailableFreeSpace:N0} bytes.");
 
-        var mediaRoot = Path.Combine(_workspaceRoot, "midia-" + Guid.NewGuid().ToString("N"));
+        var mediaRoot = GetStableWorkspacePath(source);
         Directory.CreateDirectory(mediaRoot);
-        try
+        var marker = Path.Combine(mediaRoot, ManifestName);
+        var existingManifest = await TryReadManifestAsync(marker, cancellationToken);
+        if (existingManifest is { State: "preparada" } && existingManifest.SourceIso.Equals(source, StringComparison.OrdinalIgnoreCase) &&
+            existingManifest.SourceSha256.Equals(sourceImageHash, StringComparison.OrdinalIgnoreCase))
         {
-            await CopyTreeAsync(source, mediaRoot, cancellationToken);
-            ValidateInstallationMediaDirectory(mediaRoot);
-            var installImage = FindInstallImage(mediaRoot);
-            var copiedImageHash = await ComputeSha256Async(installImage, cancellationToken);
-            if (!sourceImageHash.Equals(copiedImageHash, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException("O hash do install.wim/install.esd copiado não corresponde à origem; a cópia incompleta foi rejeitada.");
-            var manifest = new IsoWorkspaceManifest(1, source, sourceImageHash, DateTimeOffset.UtcNow, "preparada");
-            var marker = Path.Combine(mediaRoot, ManifestName);
-            await using (var manifestStream = new FileStream(marker, FileMode.CreateNew, FileAccess.Write, FileShare.None, 16 * 1024, FileOptions.Asynchronous | FileOptions.WriteThrough))
-            {
-                await JsonSerializer.SerializeAsync(manifestStream, manifest, cancellationToken: cancellationToken);
-                await manifestStream.FlushAsync(cancellationToken);
-                manifestStream.Flush(true);
-            }
-            _logger?.LogInformation("A pasta de instalação foi copiada para uma área isolada e validada.");
-            return new(mediaRoot, manifest);
+            _logger?.LogInformation("A cópia completa do pendrive já existe; reutilizando a área de trabalho.");
+            return new(mediaRoot, existingManifest);
         }
-        catch
-        {
-            if (Directory.Exists(mediaRoot)) Directory.Delete(mediaRoot, true);
-            throw;
-        }
+        var manifest = new IsoWorkspaceManifest(1, source, sourceImageHash, DateTimeOffset.UtcNow, "copiando");
+        await WriteManifestAsync(marker, manifest, cancellationToken);
+        await CopyTreeAsync(source, mediaRoot, cancellationToken);
+        ValidateInstallationMediaDirectory(mediaRoot);
+        var installImage = FindInstallImage(mediaRoot);
+        var copiedImageHash = await ComputeSha256Async(installImage, cancellationToken);
+        if (!sourceImageHash.Equals(copiedImageHash, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("O hash do install.wim/install.esd copiado não corresponde à origem; a cópia incompleta foi rejeitada.");
+        manifest = manifest with { State = "preparada" };
+        await WriteManifestAsync(marker, manifest, cancellationToken);
+        _logger?.LogInformation("A pasta de instalação foi copiada para uma área isolada e validada.");
+        return new(mediaRoot, manifest);
     }
 
     private static string FindInstallImage(string root)
@@ -160,6 +159,36 @@ public sealed class IsoWorkspaceService
             .SelectMany(folder => new[] { Path.Combine(root, folder, "install.wim"), Path.Combine(root, folder, "install.esd") })
             .FirstOrDefault(File.Exists);
         return path ?? throw new InvalidDataException("A mídia preparada não contém install.wim nem install.esd.");
+    }
+
+    private string GetStableWorkspacePath(string source)
+    {
+        var normalized = Path.GetFullPath(source).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        var key = Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(normalized.ToUpperInvariant())))[..24].ToLowerInvariant();
+        return Path.Combine(_workspaceRoot, "midia-" + key);
+    }
+
+    private static async Task<IsoWorkspaceManifest?> TryReadManifestAsync(string marker, CancellationToken cancellationToken)
+    {
+        if (!File.Exists(marker) || (File.GetAttributes(marker) & FileAttributes.ReparsePoint) != 0) return null;
+        try
+        {
+            await using var stream = File.OpenRead(marker);
+            return await JsonSerializer.DeserializeAsync<IsoWorkspaceManifest>(stream, cancellationToken: cancellationToken);
+        }
+        catch (JsonException) { return null; }
+    }
+
+    private static async Task WriteManifestAsync(string marker, IsoWorkspaceManifest manifest, CancellationToken cancellationToken)
+    {
+        var temporary = marker + ".tmp";
+        await using (var stream = new FileStream(temporary, FileMode.Create, FileAccess.Write, FileShare.None, 16 * 1024, FileOptions.Asynchronous | FileOptions.WriteThrough))
+        {
+            await JsonSerializer.SerializeAsync(stream, manifest, cancellationToken: cancellationToken);
+            await stream.FlushAsync(cancellationToken);
+            stream.Flush(true);
+        }
+        File.Move(temporary, marker, true);
     }
 
     private static async Task<string> ComputeSha256Async(string path, CancellationToken cancellationToken)
@@ -237,10 +266,23 @@ public sealed class IsoWorkspaceService
                 var attributes = File.GetAttributes(file);
                 if ((attributes & FileAttributes.ReparsePoint) != 0) continue;
                 var target = Path.Combine(current.Destination, Path.GetFileName(file));
-                await using var input = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read, 1024 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
-                await using var output = new FileStream(target, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1024 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
-                await input.CopyToAsync(output, 1024 * 1024, cancellationToken);
-                output.Flush(true);
+                var sourceInfo = new FileInfo(file);
+                if (File.Exists(target))
+                {
+                    var targetInfo = new FileInfo(target);
+                    if (targetInfo.Length == sourceInfo.Length && targetInfo.LastWriteTimeUtc == sourceInfo.LastWriteTimeUtc) continue;
+                    File.Delete(target);
+                }
+                var partial = target + ".ynix-partial";
+                if (File.Exists(partial)) File.Delete(partial);
+                await using (var input = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read, 1024 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan))
+                await using (var output = new FileStream(partial, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1024 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan))
+                {
+                    await input.CopyToAsync(output, 1024 * 1024, cancellationToken);
+                    output.Flush(true);
+                }
+                File.SetLastWriteTimeUtc(partial, sourceInfo.LastWriteTimeUtc);
+                File.Move(partial, target, true);
             }
         }
     }
