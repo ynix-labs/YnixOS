@@ -1,5 +1,12 @@
 # Histórico de alterações
 
+## 0.5.0 — validação real de mídia (2026-12-20)
+- Instalado o Windows ADK somente com Deployment Tools em `V:\Dev\WindowsADK`; `oscdimg` e Windows SIM foram detectados.
+- Reconstruída ISO Windows 10 x64/x86 a partir da cópia local íntegra do pendrive. `validar-iso` aprovou estrutura, inicialização BIOS e UEFI e as quatro edições Home, Home Single Language, Education e Pro. SHA-256: `1727D7FF462F0EFB536B6E706E1C2A8B5351900E8A8C07365BA938FDB3B34E88` (8.034.711.552 bytes).
+- DISM montou uma cópia WIM real do índice Windows 10 Home x64 e descartou as alterações com código 0; a sessão e o diretório de montagem foram removidos.
+- Baixado QEMU CLI portátil em `V:\Dev\QEMU` (versão 11.2.0; SHA-512 do instalador conferido com o publicador). A ISO iniciou pelo menu BIOS e alcançou a tela do Windows Setup em português do Brasil; a instalação não foi iniciada.
+- A compatibilidade do XML com Windows SIM segue pendente.
+
 ## 0.4.0 — fluxo de mídia e imagem (2026-12-20)
 - Copiada e validada a raiz completa do pendrive Windows x64/x86; hashes dos ESDs preservados e arquivos BIOS/UEFI confirmados. A reconstrução real percorreu a pré-validação e foi bloqueada pela ausência de `oscdimg`, sem criar saída.
 - Perfil seguro aplicado à cópia real preparada; `autounattend.xml` de 1.104 bytes foi gerado e aprovado pelo validador restrito da CLI.

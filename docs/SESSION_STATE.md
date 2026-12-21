@@ -1,5 +1,17 @@
 # Estado da sessão — 20/12/2026
 
+## Validação real concluída nesta sessão
+
+O Windows ADK 10.1.26100.9457 foi baixado da Microsoft e instalado somente com Deployment Tools em `V:\Dev\WindowsADK`. `oscdimg.exe` está configurado via variável de ambiente `OSCDIMG`; Windows SIM (`imgmgr.exe`) está disponível no ADK.
+
+A raiz completa do pendrive Windows foi copiada para a área gerenciada local, sem escrita na origem. O perfil seguro e seu XML autônomo foram aplicados à cópia. `oscdimg` gerou `work/iso-lab/windows10-usb-x64x86-validada.iso` (8.034.711.552 bytes; SHA-256 `1727D7FF462F0EFB536B6E706E1C2A8B5351900E8A8C07365BA938FDB3B34E88`). `validar-iso` retornou `Valida: true`, confirmou boot BIOS e UEFI e listou Windows 10 Home, Home Single Language, Education e Pro.
+
+O DISM real exportou o ESD x64 do índice 1 para WIM, montou a cópia como Windows 10 Home x64 e descartou a sessão com código 0. O diretório do trabalho foi removido e não há sessão montada remanescente.
+
+QEMU 11.2.0 para Windows x64 está extraído em `V:\Dev\QEMU`; o SHA-512 do instalador baixado foi conferido com a soma publicada pelo mantenedor. A ISO chegou ao menu de inicialização BIOS (opções de Setup 64/32 bits) e abriu a tela inicial do Windows Setup em português do Brasil. O setup permanece na tela de seleção de idioma; nenhuma instalação em disco foi feita.
+
+Pendente para o MVP: validar `autounattend.xml` no Windows SIM para a compilação alvo e continuar a cobertura de inspeção/edição e personalizações suportadas conforme o checklist abaixo. A ISO de laboratório e os resultados detalhados ficam em `work/iso-lab` (ignorado pelo Git).
+
 Projeto: `V:\Projetos\CSharp\YnixOS`; repositório público: https://github.com/ynix-labs/YnixOS.
 
 Todo o texto de interface, mensagens, exemplos e documentação foi ajustado para português do Brasil; nomes técnicos de API, opções XML e aliases da CLI continuam conforme seus formatos públicos. A janela usa guias Mídia, Perfil, Instalação e Relatório, ajusta os campos conforme a largura e mantém os controles de minimizar/maximizar/fechar. Conferida em 1360×768: a guia Instalação cabe sem rolagem; o relatório está limitado a 220 px com fonte 10 e rolagem interna quando o conteúdo excede a área.

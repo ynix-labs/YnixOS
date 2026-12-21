@@ -23,10 +23,10 @@
 - [x] Dry Run verifica a estrutura ISO/UDF sem montar nem calcular o hash completo; o SHA-256 permanece na inspeção explícita.
 - [x] CLI de aplicação de perfil informa separadamente as opções solicitadas e os valores efetivos, incluindo padrões PT-BR; cobertura unitária dedicada.
 - [x] Compilação sem avisos/erros e 45 testes automatizados aprovados (última execução: 20/12/2026).
-- [ ] Testar inspeção e preparação com uma ISO real.
-- [ ] Executar montagem/confirmação/descarte usando DISM real numa cópia de laboratório.
-- [ ] Instalar/detectar Windows ADK e reconstruir ISO real com `oscdimg`.
-- [ ] Validar a ISO final e inicialização em VM descartável.
+- [x] Preparar mídia real do pendrive em cópia local e reconstruir uma ISO x64/x86 com `oscdimg`.
+- [x] Executar montagem/descarte usando DISM real numa cópia de laboratório; o descarte removeu a sessão sem manter montagem.
+- [x] Instalar/detectar Windows ADK Deployment Tools e reconstruir ISO real com `oscdimg`.
+- [x] Validar ISO final e inicialização do Windows Setup em VM QEMU descartável (menu de boot e tela de idioma PT-BR).
 - [ ] Validar XML com Windows SIM para uma compilação alvo.
 
 ## P1 — personalizações
