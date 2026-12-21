@@ -6,6 +6,7 @@
 - DISM montou uma cópia WIM real do índice Windows 10 Home x64 e descartou as alterações com código 0; a sessão e o diretório de montagem foram removidos.
 - Baixado QEMU CLI portátil em `V:\Dev\QEMU` (versão 11.2.0; SHA-512 do instalador conferido com o publicador). A ISO iniciou pelo menu BIOS e alcançou a tela do Windows Setup em português do Brasil; a instalação não foi iniciada.
 - A compatibilidade do XML com Windows SIM segue pendente.
+- Diagnóstico do log do Windows SIM: `imgmgr.exe` e `dism.exe` do ADK em `V:\Dev\WindowsADK` têm versão 10.0.26100.9457, igual à exigida. A geração do catálogo falha depois, em `CbsSessionAdaptor` / `OfflineImageImpl.InitializePackages`, com `ArgumentException` (“valor não recai no intervalo esperado”); não é evidência de ADK ausente ou desatualizado.
 
 ## 0.4.0 — fluxo de mídia e imagem (2026-12-20)
 - Copiada e validada a raiz completa do pendrive Windows x64/x86; hashes dos ESDs preservados e arquivos BIOS/UEFI confirmados. A reconstrução real percorreu a pré-validação e foi bloqueada pela ausência de `oscdimg`, sem criar saída.
