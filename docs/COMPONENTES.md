@@ -1,9 +1,9 @@
 # Manutenção de aplicativos provisionados
 
-Acesse a guia **Componentes** depois de preparar uma cópia de mídia em **Instalação**. A guia trabalha com pacotes AppX provisionados na imagem Windows selecionada. Recursos opcionais, capabilities, pacotes de driver e alterações offline de registro não fazem parte desta tela ainda.
+Acesse a guia **Mídia**, escolha uma ISO ou a raiz do pendrive e aguarde a cópia local. O YnixOS encontra `sources\\install.wim`/`install.esd`, lista as edições e abre **Componentes**. A guia trabalha com pacotes AppX provisionados na imagem Windows selecionada. Recursos opcionais, capabilities, pacotes de driver e alterações offline de registro não fazem parte desta tela ainda.
 
-1. Selecione `sources\\install.wim` ou `sources\\install.esd` dentro da pasta de mídia preparada. A origem do pendrive/ISO não é aceita.
-2. Informe o índice da edição desejada e escolha **Montar cópia**. O Windows solicitará elevação administrativa. O YnixOS cria uma cópia WIM privada; um ESD é exportado para WIM antes da montagem.
+1. Escolha a edição detectada e clique **Montar edição**. A origem precisa estar na cópia preparada; ISO e pendrive não são modificados.
+2. O Windows solicitará elevação administrativa. O YnixOS cria uma cópia WIM privada; um ESD é exportado para WIM antes da montagem.
 3. Use **Atualizar lista** para consultar os pacotes provisionados. Marque exatamente os aplicativos a remover e escolha **Remover selecionados da cópia**.
 4. Para incluir aplicativo, selecione o arquivo APPX/MSIX ou bundle. Informe dependências opcionais (selecione vários arquivos) e uma licença XML quando o pacote exigir. Escolha **Adicionar pacote**.
 5. **Confirmar e aplicar à cópia** valida e publica o WIM editado na mídia preparada. **Descartar alterações** desmonta sem publicar o que foi alterado.

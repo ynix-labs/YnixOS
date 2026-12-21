@@ -4,7 +4,7 @@ Ferramenta de engenharia de imagens do Windows, desenvolvida em C#/.NET 10, WPF 
 
 ## O que já está implementado
 
-- Interface WPF em português do Brasil organizada nas guias Mídia, Perfil, Instalação, Componentes e Relatório. Os campos se reorganizam conforme a largura da janela; as opções usam rolagem interna em janelas menores e o log permanece visível no rodapé.
+- Interface WPF em português do Brasil com fluxo enxuto: escolher ISO ou pendrive inicia a cópia automaticamente, encontra `install.wim`/`install.esd`, identifica as edições e prepara o destino da ISO. A guia Componentes abre ao terminar a preparação. Os campos se reorganizam conforme a largura da janela; o log permanece visível no rodapé.
 - Carregamento e validação dos perfis JSON iniciais. Configurações de idioma, teclado, fuso, nome e arquitetura são suportadas; a gestão de aplicativos provisionados fica na guia Componentes.
 - CLI em PT-BR para detectar ferramentas, validar/aplicar perfis, simular alterações, analisar imagens WIM/ESD com DISM, preparar cópia de ISO ou pasta de instalação de pendrive, validar XML autônomo, montar/confirmar/descartar imagens de trabalho e reconstruir ISO.
 - CLI de perfis permite importar, exportar, duplicar e comparar arquivos JSON validados, sempre sem sobrescrever arquivos existentes.

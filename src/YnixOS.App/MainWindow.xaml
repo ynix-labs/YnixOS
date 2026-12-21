@@ -9,16 +9,22 @@
         <shell:WindowChrome CaptionHeight="42" ResizeBorderThickness="6" GlassFrameThickness="0" UseAeroCaptionButtons="False"/>
     </shell:WindowChrome.WindowChrome>
     <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibility"/>
         <SolidColorBrush x:Key="Card" Color="#1A202A"/>
         <SolidColorBrush x:Key="Stroke" Color="#303C4C"/>
         <SolidColorBrush x:Key="Muted" Color="#A8B6C8"/>
         <SolidColorBrush x:Key="Accent" Color="#58C8F2"/>
         <Style TargetType="Button">
             <Setter Property="Background" Value="#16445A"/><Setter Property="Foreground" Value="#ECFAFF"/>
-            <Setter Property="BorderBrush" Value="#287B9D"/><Setter Property="Padding" Value="9,5"/>
-            <Setter Property="Margin" Value="0,0,6,0"/><Setter Property="MinHeight" Value="30"/>
-            <Setter Property="FontSize" Value="11.5"/><Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="BorderBrush" Value="#287B9D"/><Setter Property="Padding" Value="7,3"/>
+            <Setter Property="Margin" Value="0,0,5,0"/><Setter Property="MinHeight" Value="26"/>
+            <Setter Property="FontSize" Value="11"/><Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Cursor" Value="Hand"/>
+            <Style.Triggers>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter Property="Background" Value="#1A202A"/><Setter Property="Foreground" Value="#718093"/><Setter Property="BorderBrush" Value="#303C4C"/>
+                </Trigger>
+            </Style.Triggers>
         </Style>
         <Style x:Key="CaptionButton" TargetType="Button">
             <Setter Property="Width" Value="44"/><Setter Property="Height" Value="34"/><Setter Property="Padding" Value="0"/>
@@ -27,9 +33,14 @@
         </Style>
         <Style TargetType="TextBox">
             <Setter Property="Background" Value="#111720"/><Setter Property="Foreground" Value="#ECF4FA"/>
-            <Setter Property="BorderBrush" Value="#354354"/><Setter Property="Padding" Value="8,5"/>
-            <Setter Property="Margin" Value="0,3,0,5"/><Setter Property="MinHeight" Value="32"/>
+            <Setter Property="BorderBrush" Value="#354354"/><Setter Property="Padding" Value="7,3"/>
+            <Setter Property="Margin" Value="0,2,0,3"/><Setter Property="MinHeight" Value="27"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+        <Style TargetType="DataGridColumnHeader">
+            <Setter Property="Background" Value="#202A36"/><Setter Property="Foreground" Value="#DCE8F4"/>
+            <Setter Property="BorderBrush" Value="#354354"/><Setter Property="BorderThickness" Value="0,0,1,1"/>
+            <Setter Property="Padding" Value="7,4"/><Setter Property="FontWeight" Value="SemiBold"/>
         </Style>
         <Style TargetType="ComboBoxItem">
             <Setter Property="Background" Value="#1A202A"/><Setter Property="Foreground" Value="#ECF4FA"/><Setter Property="Padding" Value="10,7"/>
@@ -50,6 +61,15 @@
         <Style TargetType="GroupBox">
             <Setter Property="Foreground" Value="#58C8F2"/><Setter Property="BorderBrush" Value="#303C4C"/>
             <Setter Property="Padding" Value="9"/><Setter Property="Margin" Value="0,0,8,8"/>
+            <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="GroupBox">
+                <Grid>
+                    <Border Margin="0,7,0,0" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="4" Background="{TemplateBinding Background}"/>
+                    <ContentPresenter Margin="{TemplateBinding Padding}" ContentSource="Content"/>
+                    <Border HorizontalAlignment="Left" VerticalAlignment="Top" Margin="9,0,0,0" Padding="3,0" Background="#101319">
+                        <ContentPresenter ContentSource="Header" RecognizesAccessKey="True" TextElement.Foreground="{TemplateBinding Foreground}" TextElement.FontSize="11"/>
+                    </Border>
+                </Grid>
+            </ControlTemplate></Setter.Value></Setter>
         </Style>
         <Style TargetType="TabControl">
             <Setter Property="Background" Value="#101319"/><Setter Property="BorderBrush" Value="#303C4C"/>
@@ -82,11 +102,11 @@
         <Grid Grid.Row="1" Margin="18,12,18,12">
             <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
             <StackPanel Grid.Row="0" Margin="0,0,0,8">
-                <TextBlock Text="Área de trabalho" FontSize="23" FontWeight="SemiBold"/>
-                <TextBlock Text="Escolha uma etapa. A mídia de origem permanece protegida." Foreground="{StaticResource Muted}" Margin="0,2,0,0"/>
+                <TextBlock Text="YnixOS Builder" FontSize="22" FontWeight="SemiBold"/>
+                <TextBlock Text="Escolha uma ISO ou um pendrive. O restante é detectado e conectado automaticamente." Foreground="{StaticResource Muted}" Margin="0,2,0,0"/>
             </StackPanel>
-            <Border Grid.Row="1" Background="{StaticResource Card}" BorderBrush="{StaticResource Stroke}" BorderThickness="1" CornerRadius="7" Padding="9" Margin="0,0,0,8">
-                <TextBlock Text="{Binding ToolSummary}" Foreground="{StaticResource Muted}" FontSize="11.5" TextTrimming="CharacterEllipsis"/>
+            <Border Grid.Row="1" Background="{StaticResource Card}" BorderBrush="{StaticResource Stroke}" BorderThickness="1" CornerRadius="7" Padding="8,5" Margin="0,0,0,7" Visibility="Collapsed">
+                <TextBlock Text="{Binding ToolSummary}" Foreground="{StaticResource Muted}" FontSize="10.5" TextTrimming="CharacterEllipsis"/>
             </Border>
             <TabControl Grid.Row="2" x:Name="MainTabs">
                 <TabItem Header="Mídia">
@@ -96,62 +116,48 @@
                         <UniformGrid x:Name="MediaSourceCards" Grid.Row="0" Columns="2">
                             <GroupBox Header="ISO original">
                                 <StackPanel>
-                                    <TextBox Text="{Binding IsoPath, UpdateSourceTrigger=PropertyChanged}" IsReadOnly="True" ToolTip="Caminho da ISO selecionada"/>
-                                    <WrapPanel><Button Content="Selecionar ISO…" Click="ChooseIso_Click"/><Button Content="Analisar ISO" Command="{Binding InspectIsoCommand}"/></WrapPanel>
+                                    <Grid>
+                                        <TextBox Text="{Binding IsoPath, UpdateSourceTrigger=PropertyChanged}" IsReadOnly="True" ToolTip="Caminho da ISO selecionada"/>
+                                        <TextBlock Text="Nenhuma ISO selecionada" Foreground="{StaticResource Muted}" Margin="8,2,0,0" VerticalAlignment="Center" IsHitTestVisible="False">
+                                            <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding IsoPath}" Value=""><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers></Style></TextBlock.Style>
+                                        </TextBlock>
+                                    </Grid>
+                                    <WrapPanel><Button Content="Escolher ISO e preparar" Click="ChooseIso_Click"/></WrapPanel>
                                 </StackPanel>
                             </GroupBox>
                             <GroupBox Header="Pendrive do Windows" Margin="0,0,0,8">
                                 <StackPanel>
-                                    <TextBox Text="{Binding UsbSourceDirectory, UpdateSourceTrigger=PropertyChanged}" IsReadOnly="True" ToolTip="Selecione a raiz do pendrive ou a pasta x64/x86"/>
-                                    <WrapPanel><Button Content="Selecionar pasta…" Click="ChooseUsbSourceDirectory_Click"/><Button Content="Copiar mídia" Command="{Binding PrepareUsbMediaCommand}"/></WrapPanel>
+                                    <Grid>
+                                        <TextBox Text="{Binding UsbSourceDirectory, UpdateSourceTrigger=PropertyChanged}" IsReadOnly="True" ToolTip="A mídia será copiada para uma pasta local; o pendrive fica intacto"/>
+                                        <TextBlock Text="Nenhum pendrive selecionado" Foreground="{StaticResource Muted}" Margin="8,2,0,0" VerticalAlignment="Center" IsHitTestVisible="False">
+                                            <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding UsbSourceDirectory}" Value=""><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers></Style></TextBlock.Style>
+                                        </TextBlock>
+                                    </Grid>
+                                    <WrapPanel><Button Content="Escolher pendrive e preparar" Click="ChooseUsbSourceDirectory_Click"/></WrapPanel>
                                 </StackPanel>
                             </GroupBox>
                         </UniformGrid>
-                        <UniformGrid x:Name="BuildCards" Grid.Row="1" Columns="2">
-                            <GroupBox Header="Simulação">
-                                <StackPanel>
-                                    <TextBox Text="{Binding OutputPath, UpdateSourceTrigger=PropertyChanged}" IsReadOnly="True" ToolTip="Destino novo da futura ISO"/>
-                                    <WrapPanel><Button Content="Destino da ISO…" Click="ChooseOutput_Click"/><Button Content="Simular" Command="{Binding DryRunCommand}"/></WrapPanel>
-                                </StackPanel>
-                            </GroupBox>
-                            <GroupBox Header="Gerar ISO" Margin="0,0,0,8">
-                                <StackPanel>
-                                    <TextBlock Text="Use uma cópia de mídia preparada na aba Instalação." Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,6"/>
-                                    <Button Content="Gerar e validar ISO" Command="{Binding BuildIsoCommand}" HorizontalAlignment="Left"/>
-                                </StackPanel>
-                            </GroupBox>
-                        </UniformGrid>
+                        <TextBlock Grid.Row="1" Text="A mídia original fica intacta. A cópia e o destino da ISO são definidos pelo YnixOS." Foreground="{StaticResource Muted}" Margin="2,2,0,0"/>
                     </Grid></ScrollViewer>
                 </TabItem>
-                <TabItem Header="Perfil">
+                <TabItem Header="Personalizar">
                     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" CanContentScroll="False">
-                    <Grid Margin="14">
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                    <StackPanel Margin="14">
                         <GroupBox Header="Perfil disponível">
                             <StackPanel>
                                 <ComboBox ItemsSource="{Binding Profiles}" SelectedItem="{Binding SelectedProfile}" DisplayMemberPath="Name"/>
                                 <TextBlock Text="{Binding ProfileSummary}" TextWrapping="Wrap" Foreground="{StaticResource Muted}" Margin="0,2,0,7"/>
                             </StackPanel>
                         </GroupBox>
-                        <GroupBox Grid.Column="1" Header="Ações do perfil" Margin="0,0,0,8">
+                        <GroupBox Header="Ações do perfil" Margin="0,0,0,8">
                             <StackPanel>
                                 <WrapPanel><Button Content="Validar perfil" Command="{Binding ValidateProfileCommand}"/><Button Content="Aplicar à cópia" Command="{Binding ApplyProfileCommand}"/></WrapPanel>
-                                <TextBlock Text="Idioma, região, teclado, fuso, nome e arquitetura são aplicados pelo XML autônomo. Remoção AppX permanece bloqueada até existir catálogo compatível." Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                                <TextBlock Text="Idioma, região, teclado, fuso, nome e arquitetura são aplicados pelo XML. Para aplicativos da imagem, use a guia Componentes." Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,8,0,0"/>
                             </StackPanel>
                         </GroupBox>
-                    </Grid></ScrollViewer>
-                </TabItem>
-                <TabItem Header="Instalação">
-                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" CanContentScroll="False">
-                    <Grid Margin="12">
-                        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-                        <GroupBox Header="Cópia de mídia">
-                            <StackPanel>
-                                <TextBox Text="{Binding MediaDirectory, UpdateSourceTrigger=PropertyChanged}" IsReadOnly="True" ToolTip="Raiz da cópia preparada da mídia"/>
-                                <WrapPanel><Button Content="Preparar ISO" Command="{Binding PrepareMediaCommand}"/><Button Content="Abrir cópia…" Click="ChooseMediaDirectory_Click"/></WrapPanel>
-                            </StackPanel>
-                        </GroupBox>
-                        <UniformGrid x:Name="SettingFields" Grid.Row="1" Columns="3">
+                        <Grid Margin="0,4,0,0">
+                        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                        <UniformGrid x:Name="SettingFields" Grid.Row="0" Columns="3">
                             <StackPanel Margin="0,0,8,4"><TextBlock Text="Idioma" Foreground="{StaticResource Muted}"/><TextBox Text="{Binding UiLanguage, UpdateSourceTrigger=PropertyChanged}" ToolTip="Exemplo: pt-BR"/></StackPanel>
                             <StackPanel Margin="0,0,8,4"><TextBlock Text="Região" Foreground="{StaticResource Muted}"/><TextBox Text="{Binding UserLocale, UpdateSourceTrigger=PropertyChanged}" ToolTip="Exemplo: pt-BR"/></StackPanel>
                             <StackPanel Margin="0,0,0,4"><TextBlock Text="Teclado" Foreground="{StaticResource Muted}"/><TextBox Text="{Binding InputLocale, UpdateSourceTrigger=PropertyChanged}" ToolTip="ABNT2: 0416:00000416"/></StackPanel>
@@ -159,34 +165,34 @@
                             <StackPanel Margin="0,0,8,4"><TextBlock Text="Nome do computador" Foreground="{StaticResource Muted}"/><TextBox Text="{Binding ComputerName, UpdateSourceTrigger=PropertyChanged}" ToolTip="Opcional"/></StackPanel>
                             <StackPanel Margin="0,0,0,4"><TextBlock Text="Arquitetura" Foreground="{StaticResource Muted}"/><TextBox Text="{Binding Architecture, UpdateSourceTrigger=PropertyChanged}" ToolTip="x64 ou arm64"/></StackPanel>
                         </UniformGrid>
-                        <GroupBox Grid.Row="2" Header="Arquivo autônomo" Margin="0">
+                        <GroupBox Grid.Row="1" Header="Arquivo autônomo" Margin="0">
                             <Grid>
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                                 <Button Content="Gerar XML seguro" Command="{Binding GenerateUnattendCommand}"/>
                                 <TextBox Grid.Column="1" Text="{Binding AnswerFilePath, UpdateSourceTrigger=PropertyChanged}" IsReadOnly="True" ToolTip="Arquivo XML gerado ou selecionado"/>
                             </Grid>
                         </GroupBox>
-                        <WrapPanel Grid.Row="3" VerticalAlignment="Top" Margin="0,8,0,0">
+                        <WrapPanel Grid.Row="2" VerticalAlignment="Top" Margin="0,6,0,0">
                             <Button Content="Selecionar XML…" Click="ChooseAnswerFile_Click"/><Button Content="Validar XML" Command="{Binding ValidateUnattendCommand}"/>
-                            <Button Content="Aplicar XML" Command="{Binding ApplyUnattendCommand}"/><Button Content="Gerar ISO" Command="{Binding BuildIsoCommand}"/>
+                            <Button Content="Aplicar XML" Command="{Binding ApplyUnattendCommand}"/>
                         </WrapPanel>
-                    </Grid></ScrollViewer>
+                        </Grid>
+                    </StackPanel></ScrollViewer>
                 </TabItem>
                 <TabItem Header="Componentes">
                     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" CanContentScroll="False">
                     <Grid Margin="12">
-                        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-                        <GroupBox Header="Imagem Windows da cópia preparada" Margin="0,0,0,8">
+                        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                        <GroupBox Header="Origem e edição detectadas" Margin="0,0,0,6" Visibility="{Binding HasPreparedMedia, Converter={StaticResource BoolToVisibility}}">
                             <Grid>
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="76"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                <TextBox Text="{Binding ComponentImagePath, UpdateSourceTrigger=PropertyChanged}" IsReadOnly="True" ToolTip="Selecione sources\\install.wim ou install.esd dentro da cópia preparada"/>
-                                <Button Grid.Column="1" Content="Selecionar WIM/ESD…" Click="ChooseComponentImage_Click"/>
-                                <TextBox Grid.Column="2" Text="{Binding ComponentImageIndex, UpdateSourceTrigger=PropertyChanged}" ToolTip="Índice da edição do Windows"/>
-                                <Button Grid.Column="3" Content="Montar cópia" Command="{Binding MountComponentsCommand}"/>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="280"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <TextBlock Text="{Binding ComponentImagePath}" Foreground="{StaticResource Muted}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="Detectado automaticamente na mídia preparada"/>
+                                <ComboBox Grid.Column="1" ItemsSource="{Binding ComponentEditions}" SelectedItem="{Binding SelectedComponentEdition}" DisplayMemberPath="Label" ToolTip="Edição do Windows identificada automaticamente"/>
+                                <Button Grid.Column="2" Content="Montar edição" Command="{Binding MountComponentsCommand}"/>
                             </Grid>
                         </GroupBox>
-                        <TextBlock Grid.Row="1" Text="{Binding ComponentSessionStatus}" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,8"/>
-                        <DataGrid Grid.Row="2" ItemsSource="{Binding ProvisionedPackages}" AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="False" HeadersVisibility="Column" GridLinesVisibility="Horizontal" Background="#111720" Foreground="#ECF4FA" BorderBrush="{StaticResource Stroke}" RowBackground="#151B24" AlternatingRowBackground="#1A202A" MinHeight="140">
+                        <TextBlock Grid.Row="1" Text="{Binding ComponentSessionStatus}" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,6"/>
+                        <DataGrid Grid.Row="2" ItemsSource="{Binding ProvisionedPackages}" AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="False" HeadersVisibility="Column" GridLinesVisibility="Horizontal" Background="#111720" Foreground="#ECF4FA" BorderBrush="{StaticResource Stroke}" RowBackground="#151B24" AlternatingRowBackground="#1A202A" Height="300" Visibility="{Binding HasMountedComponentsImage, Converter={StaticResource BoolToVisibility}}">
                             <DataGrid.Columns>
                                 <DataGridCheckBoxColumn Header="Remover" Binding="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}" Width="72"/>
                                 <DataGridTextColumn Header="Aplicativo provisionado" Binding="{Binding Name}" IsReadOnly="True" Width="190"/>
@@ -194,23 +200,27 @@
                                 <DataGridTextColumn Header="Estado" Binding="{Binding State}" IsReadOnly="True" Width="105"/>
                             </DataGrid.Columns>
                         </DataGrid>
-                        <StackPanel Grid.Row="3" Margin="0,8,0,0">
-                            <WrapPanel>
-                                <Button Content="Atualizar lista" Command="{Binding RefreshComponentsCommand}"/>
-                                <Button Content="Remover selecionados da cópia" Command="{Binding RemoveComponentsCommand}"/>
-                                <Button Content="Adicionar AppX/MSIX…" Click="ChooseComponentPackage_Click"/>
-                                <Button Content="Adicionar pacote" Command="{Binding AddComponentCommand}"/>
+                        <StackPanel Grid.Row="3" Margin="0,6,0,0">
+                            <WrapPanel Visibility="{Binding HasMountedComponentsImage, Converter={StaticResource BoolToVisibility}}">
+                                <Button Content="Atualizar" Command="{Binding RefreshComponentsCommand}" IsEnabled="{Binding HasMountedComponentsImage}"/>
+                                <Button Content="Remover selecionados" Command="{Binding RemoveComponentsCommand}" IsEnabled="{Binding HasMountedComponentsImage}"/>
+                                <Button Content="Adicionar aplicativo…" Click="ChooseComponentPackage_Click" IsEnabled="{Binding HasMountedComponentsImage}"/>
+                                <Button Content="Confirmar alterações" Click="ConfirmComponents_Click" IsEnabled="{Binding HasMountedComponentsImage}"/>
+                                <Button Content="Descartar" Click="DiscardComponents_Click" IsEnabled="{Binding HasMountedComponentsImage}"/>
                             </WrapPanel>
-                            <TextBox Text="{Binding ComponentPackagePath, UpdateSourceTrigger=PropertyChanged}" IsReadOnly="True" ToolTip="Pacote APPX, MSIX ou bundle selecionado"/>
-                            <TextBox Text="{Binding ComponentDependencies, UpdateSourceTrigger=PropertyChanged}" ToolTip="Dependências opcionais, separadas por ponto e vírgula"/>
-                            <TextBox Text="{Binding ComponentLicensePath, UpdateSourceTrigger=PropertyChanged}" IsReadOnly="True" ToolTip="Licença XML opcional; sem licença, o DISM tentará provisionamento sem licença"/>
-                            <WrapPanel>
-                                <Button Content="Dependências…" Click="ChooseComponentDependencies_Click"/>
-                                <Button Content="Licença XML…" Click="ChooseComponentLicense_Click"/>
-                                <Button Content="Confirmar e aplicar à cópia" Click="ConfirmComponents_Click"/>
-                                <Button Content="Descartar alterações" Click="DiscardComponents_Click"/>
-                            </WrapPanel>
-                            <TextBlock Text="Abra o YnixOS como administrador para montar a imagem. As alterações ficam numa cópia isolada até Confirmar; a mídia original não é alterada. O DISM pode rejeitar pacotes exigidos pela edição do Windows; nenhum curinga é usado." Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                            <Button Content="Gerar ISO" Command="{Binding BuildIsoCommand}" Visibility="{Binding HasPreparedMedia, Converter={StaticResource BoolToVisibility}}" HorizontalAlignment="Left" Margin="0,4,0,0"/>
+                            <StackPanel Visibility="{Binding ShowAddPackageOptions, Converter={StaticResource BoolToVisibility}}" Margin="0,5,0,0">
+                                <TextBlock Text="{Binding ComponentPackagePath}" Foreground="{StaticResource Muted}" TextTrimming="CharacterEllipsis" ToolTip="Pacote selecionado"/>
+                                <WrapPanel>
+                                    <Button Content="Dependências opcionais…" Click="ChooseComponentDependencies_Click"/>
+                                    <Button Content="Licença XML…" Click="ChooseComponentLicense_Click"/>
+                                    <Button Content="Provisionar pacote" Command="{Binding AddComponentCommand}"/>
+                                    <Button Content="Fechar" Click="HidePackageOptions_Click"/>
+                                </WrapPanel>
+                                <TextBlock Text="{Binding ComponentDependencies}" Foreground="{StaticResource Muted}" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock Text="{Binding ComponentLicensePath}" Foreground="{StaticResource Muted}" TextTrimming="CharacterEllipsis"/>
+                            </StackPanel>
+                            <TextBlock Text="A lista mostra os aplicativos AppX/MSIX provisionados. Abra como administrador para montar." Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="{Binding HasPreparedMedia, Converter={StaticResource BoolToVisibility}}"/>
                         </StackPanel>
                     </Grid></ScrollViewer>
                 </TabItem>

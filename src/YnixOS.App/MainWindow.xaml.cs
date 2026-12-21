@@ -13,6 +13,7 @@ public partial class MainWindow : Window
         _viewModel = viewModel;
         InitializeComponent();
         DataContext = _viewModel;
+        _viewModel.MediaPrepared += (_, _) => MainTabs.SelectedIndex = 2;
         SourceInitialized += (_, _) =>
         {
             if (PresentationSource.FromVisual(this) is HwndSource source) source.AddHook(MaximizeToWorkArea);
@@ -58,13 +59,14 @@ public partial class MainWindow : Window
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Auto)] private struct MonitorInfo { public int Size; public Rect Monitor; public Rect Work; public uint Flags; }
     [DllImport("user32.dll")] private static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint flags);
     [DllImport("user32.dll", CharSet = CharSet.Auto)] [return: MarshalAs(UnmanagedType.Bool)] private static extern bool GetMonitorInfo(IntPtr monitor, ref MonitorInfo info);
-    private void ChooseIso_Click(object sender, RoutedEventArgs e) { var dialog = new OpenFileDialog { Title = "Selecione a ISO original do Windows", Filter = "Imagens ISO (*.iso)|*.iso|Todos os arquivos (*.*)|*.*", CheckFileExists = true, Multiselect = false }; if (dialog.ShowDialog(this) == true) _viewModel.IsoPath = dialog.FileName; }
+    private void ChooseIso_Click(object sender, RoutedEventArgs e) { var dialog = new OpenFileDialog { Title = "Escolha a ISO do Windows", Filter = "Imagem ISO (*.iso)|*.iso", CheckFileExists = true, Multiselect = false }; if (dialog.ShowDialog(this) == true) { _viewModel.IsoPath = dialog.FileName; _viewModel.PrepareMediaCommand.Execute(null); } }
     private void ChooseOutput_Click(object sender, RoutedEventArgs e) { var dialog = new SaveFileDialog { Title = "Escolha um novo destino para a ISO", Filter = "Imagem ISO (*.iso)|*.iso", AddExtension = true, DefaultExt = ".iso", OverwritePrompt = false, CheckPathExists = true }; if (dialog.ShowDialog(this) == true) _viewModel.OutputPath = dialog.FileName; }
     private void ChooseAnswerFile_Click(object sender, RoutedEventArgs e) { var dialog = new OpenFileDialog { Title = "Selecione um XML de instalação autônoma", Filter = "Arquivos XML (*.xml)|*.xml|Todos os arquivos (*.*)|*.*", CheckFileExists = true, Multiselect = false }; if (dialog.ShowDialog(this) == true) _viewModel.AnswerFilePath = dialog.FileName; }
     private void ChooseMediaDirectory_Click(object sender, RoutedEventArgs e) { var dialog = new OpenFolderDialog { Title = "Selecione a raiz da cópia preparada da mídia", Multiselect = false }; if (dialog.ShowDialog(this) == true) _viewModel.MediaDirectory = dialog.FolderName; }
-    private void ChooseUsbSourceDirectory_Click(object sender, RoutedEventArgs e) { var dialog = new OpenFolderDialog { Title = "Selecione a pasta x64 ou x86 da mídia no pendrive", Multiselect = false }; if (dialog.ShowDialog(this) == true) _viewModel.UsbSourceDirectory = dialog.FolderName; }
+    private void ChooseUsbSourceDirectory_Click(object sender, RoutedEventArgs e) { var dialog = new OpenFolderDialog { Title = "Escolha a raiz do pendrive ou da mídia Windows", Multiselect = false }; if (dialog.ShowDialog(this) == true) { _viewModel.UsbSourceDirectory = dialog.FolderName; _viewModel.PrepareUsbMediaCommand.Execute(null); } }
     private void ChooseComponentImage_Click(object sender, RoutedEventArgs e) { var dialog = new OpenFileDialog { Title = "Selecione install.wim ou install.esd dentro da cópia preparada", Filter = "Imagens de instalação (*.wim;*.esd)|*.wim;*.esd", CheckFileExists = true, Multiselect = false }; if (dialog.ShowDialog(this) == true) _viewModel.ComponentImagePath = dialog.FileName; }
-    private void ChooseComponentPackage_Click(object sender, RoutedEventArgs e) { var dialog = new OpenFileDialog { Title = "Selecione um pacote para provisionar na imagem", Filter = "Pacotes AppX/MSIX (*.appx;*.msix;*.appxbundle;*.msixbundle)|*.appx;*.msix;*.appxbundle;*.msixbundle", CheckFileExists = true, Multiselect = false }; if (dialog.ShowDialog(this) == true) _viewModel.ComponentPackagePath = dialog.FileName; }
+    private void ChooseComponentPackage_Click(object sender, RoutedEventArgs e) { var dialog = new OpenFileDialog { Title = "Selecione o aplicativo para adicionar", Filter = "Pacotes AppX/MSIX (*.appx;*.msix;*.appxbundle;*.msixbundle)|*.appx;*.msix;*.appxbundle;*.msixbundle", CheckFileExists = true, Multiselect = false }; if (dialog.ShowDialog(this) == true) { _viewModel.ComponentPackagePath = dialog.FileName; _viewModel.ShowAddPackageOptions = true; } }
+    private void HidePackageOptions_Click(object sender, RoutedEventArgs e) => _viewModel.ShowAddPackageOptions = false;
     private void ChooseComponentDependencies_Click(object sender, RoutedEventArgs e) { var dialog = new OpenFileDialog { Title = "Selecione dependências do pacote, se necessárias", Filter = "Pacotes de dependência (*.appx;*.msix)|*.appx;*.msix", CheckFileExists = true, Multiselect = true }; if (dialog.ShowDialog(this) == true) _viewModel.ComponentDependencies = string.Join(";", dialog.FileNames); }
     private void ChooseComponentLicense_Click(object sender, RoutedEventArgs e) { var dialog = new OpenFileDialog { Title = "Selecione a licença XML do pacote, se necessária", Filter = "Licença XML (*.xml)|*.xml", CheckFileExists = true, Multiselect = false }; if (dialog.ShowDialog(this) == true) _viewModel.ComponentLicensePath = dialog.FileName; }
     private void ConfirmComponents_Click(object sender, RoutedEventArgs e)
@@ -84,9 +86,8 @@ public partial class MainWindow : Window
     private void Window_SizeChanged(object sender, SizeChangedEventArgs e) => AtualizarColunas();
     private void AtualizarColunas()
     {
-        if (MediaSourceCards is null || BuildCards is null || SettingFields is null) return;
+        if (MediaSourceCards is null || SettingFields is null) return;
         MediaSourceCards.Columns = ActualWidth < 980 ? 1 : 2;
-        BuildCards.Columns = ActualWidth < 980 ? 1 : 2;
         SettingFields.Columns = ActualWidth < 700 ? 1 : ActualWidth < 1120 ? 2 : 3;
     }
 }

@@ -31,11 +31,18 @@ public sealed class SelectableAppPackage(ProvisionedAppPackage package) : Observ
     public bool IsSelected { get => _isSelected; set => Set(ref _isSelected, value); }
 }
 
+public sealed record ComponentEditionOption(int Index, string Name, string? Architecture)
+{
+    public string Label => $"{Index} · {Name}{(string.IsNullOrWhiteSpace(Architecture) ? "" : $" ({Architecture})")}";
+}
+
 public sealed class BuilderViewModel : ObservableObject
 {
+    public event EventHandler? MediaPrepared;
     public System.Collections.ObjectModel.ObservableCollection<string> RecentLogs { get; } = [];
     public System.Collections.ObjectModel.ObservableCollection<SelectableAppPackage> ProvisionedPackages { get; } = [];
-    private string _isoPath = ""; private string _usbSourceDirectory = ""; private string _outputPath = ""; private string _answerFilePath = ""; private string _mediaDirectory = ""; private string _uiLanguage = "pt-BR"; private string _userLocale = "pt-BR"; private string _inputLocale = "0416:00000416"; private string _timeZone = "E. South America Standard Time"; private string _computerName = ""; private string _architecture = "x64"; private string _status = "Pronto. Selecione uma ISO para analisar."; private string _report = "Nenhuma imagem foi analisada ainda."; private CustomizationProfile? _selectedProfile;
+    public System.Collections.ObjectModel.ObservableCollection<ComponentEditionOption> ComponentEditions { get; } = [];
+    private string _isoPath = ""; private string _usbSourceDirectory = ""; private string _outputPath = ""; private string _answerFilePath = ""; private string _mediaDirectory = ""; private string _uiLanguage = "pt-BR"; private string _userLocale = "pt-BR"; private string _inputLocale = "0416:00000416"; private string _timeZone = "E. South America Standard Time"; private string _computerName = ""; private string _architecture = "x64"; private string _status = "Pronto. Escolha uma ISO ou um pendrive."; private string _report = "Nenhuma imagem foi analisada ainda."; private CustomizationProfile? _selectedProfile;
     private readonly string _profileDirectory = Path.Combine(AppContext.BaseDirectory, "profiles");
     private readonly StructuredFileLogger _logger;
     private readonly ProfileService _profiles;
@@ -49,11 +56,12 @@ public sealed class BuilderViewModel : ObservableObject
     private readonly IsoBuildService _isoBuild;
     private readonly ImageMountService _imageMount;
     private readonly ProvisionedAppService _provisionedApps;
+    private readonly IDismImageInspector _dismImageInspector;
     private MountedImageSession? _mountedImage;
-    private string _componentImagePath = ""; private string _componentImageIndex = "1"; private string _componentPackagePath = ""; private string _componentDependencies = ""; private string _componentLicensePath = ""; private string _componentSessionStatus = "Nenhuma imagem montada.";
-    public BuilderViewModel(StructuredFileLogger logger, ProfileService profiles, IsoInspectionService isoInspection, DryRunService dryRun, UnattendService unattend, UnattendFileService unattendFiles, UnattendMediaService unattendMedia, ProfileCustomizationService profileCustomization, IsoWorkspaceService isoWorkspace, IsoBuildService isoBuild, ImageMountService imageMount, ProvisionedAppService provisionedApps)
+    private string _componentImagePath = ""; private string _componentImageIndex = "1"; private string _componentPackagePath = ""; private string _componentDependencies = ""; private string _componentLicensePath = ""; private string _componentSessionStatus = "Escolha uma ISO ou um pendrive na guia Mídia."; private ComponentEditionOption? _selectedComponentEdition; private bool _showAddPackageOptions;
+    public BuilderViewModel(StructuredFileLogger logger, ProfileService profiles, IsoInspectionService isoInspection, DryRunService dryRun, UnattendService unattend, UnattendFileService unattendFiles, UnattendMediaService unattendMedia, ProfileCustomizationService profileCustomization, IsoWorkspaceService isoWorkspace, IsoBuildService isoBuild, ImageMountService imageMount, ProvisionedAppService provisionedApps, IDismImageInspector dismImageInspector)
     {
-        _logger = logger; _profiles = profiles; _isoInspection = isoInspection; _dryRun = dryRun; _unattend = unattend; _unattendFiles = unattendFiles; _unattendMedia = unattendMedia; _profileCustomization = profileCustomization; _isoWorkspace = isoWorkspace; _isoBuild = isoBuild; _imageMount = imageMount; _provisionedApps = provisionedApps;
+        _logger = logger; _profiles = profiles; _isoInspection = isoInspection; _dryRun = dryRun; _unattend = unattend; _unattendFiles = unattendFiles; _unattendMedia = unattendMedia; _profileCustomization = profileCustomization; _isoWorkspace = isoWorkspace; _isoBuild = isoBuild; _imageMount = imageMount; _provisionedApps = provisionedApps; _dismImageInspector = dismImageInspector;
         RecentLogs.Add($"{DateTime.Now:HH:mm:ss}  Aplicativo iniciado  ·  pronto");
         InspectIsoCommand = new AsyncCommand(InspectIsoAsync); ValidateProfileCommand = new AsyncCommand(ValidateProfileAsync); ApplyProfileCommand = new AsyncCommand(ApplyProfileAsync); DryRunCommand = new AsyncCommand(RunDryRunAsync); GenerateUnattendCommand = new AsyncCommand(GenerateUnattendAsync); ValidateUnattendCommand = new AsyncCommand(ValidateUnattendAsync); ApplyUnattendCommand = new AsyncCommand(ApplyUnattendAsync); PrepareMediaCommand = new AsyncCommand(PrepareMediaAsync); PrepareUsbMediaCommand = new AsyncCommand(PrepareUsbMediaAsync); BuildIsoCommand = new AsyncCommand(BuildIsoAsync);
         MountComponentsCommand = new AsyncCommand(MountComponentsAsync); RefreshComponentsCommand = new AsyncCommand(RefreshComponentsAsync); RemoveComponentsCommand = new AsyncCommand(RemoveComponentsAsync); AddComponentCommand = new AsyncCommand(AddComponentAsync); ConfirmComponentsCommand = new AsyncCommand(() => FinishComponentsAsync(true)); DiscardComponentsCommand = new AsyncCommand(() => FinishComponentsAsync(false));
@@ -63,7 +71,7 @@ public sealed class BuilderViewModel : ObservableObject
     public string UsbSourceDirectory { get => _usbSourceDirectory; set => Set(ref _usbSourceDirectory, value); }
     public string OutputPath { get => _outputPath; set => Set(ref _outputPath, value); }
     public string AnswerFilePath { get => _answerFilePath; set => Set(ref _answerFilePath, value); }
-    public string MediaDirectory { get => _mediaDirectory; set => Set(ref _mediaDirectory, value); }
+    public string MediaDirectory { get => _mediaDirectory; set { if (Set(ref _mediaDirectory, value)) Raise(nameof(HasPreparedMedia)); } }
     public string UiLanguage { get => _uiLanguage; set => Set(ref _uiLanguage, value); }
     public string UserLocale { get => _userLocale; set => Set(ref _userLocale, value); }
     public string InputLocale { get => _inputLocale; set => Set(ref _inputLocale, value); }
@@ -78,6 +86,10 @@ public sealed class BuilderViewModel : ObservableObject
     public string ComponentDependencies { get => _componentDependencies; set => Set(ref _componentDependencies, value); }
     public string ComponentLicensePath { get => _componentLicensePath; set => Set(ref _componentLicensePath, value); }
     public string ComponentSessionStatus { get => _componentSessionStatus; private set => Set(ref _componentSessionStatus, value); }
+    public ComponentEditionOption? SelectedComponentEdition { get => _selectedComponentEdition; set { if (Set(ref _selectedComponentEdition, value) && value is not null) ComponentImageIndex = value.Index.ToString(); } }
+    public bool HasComponentEditions => ComponentEditions.Count > 0;
+    public bool HasPreparedMedia => !string.IsNullOrWhiteSpace(MediaDirectory) && Directory.Exists(MediaDirectory);
+    public bool ShowAddPackageOptions { get => _showAddPackageOptions; set => Set(ref _showAddPackageOptions, value); }
     public bool HasMountedComponentsImage => _mountedImage is { State: MountedImageState.Montada };
     public CustomizationProfile? SelectedProfile { get => _selectedProfile; set { if (Set(ref _selectedProfile, value)) Raise(nameof(ProfileSummary)); } }
     public string ProfileSummary => SelectedProfile is null ? "Nenhum perfil carregado." : $"{SelectedProfile.Description}\nRisco: {RiskPt(SelectedProfile.RiskLevel)} · Versão {SelectedProfile.Version}";
@@ -370,8 +382,10 @@ public sealed class BuilderViewModel : ObservableObject
             Status = "Montando a ISO original somente para leitura e copiando os arquivos para uma área isolada…";
             var prepared = await _isoWorkspace.CreateFromIsoAsync(IsoPath);
             MediaDirectory = prepared.MediaRoot;
+            await ConfigurePreparedMediaAsync();
+            MediaPrepared?.Invoke(this, EventArgs.Empty);
             Report = $"Cópia de trabalho criada em: {prepared.MediaRoot}\nISO original: {prepared.Manifest.SourceIso}\nSHA-256 da origem: {prepared.Manifest.SourceSha256}\n\nA ISO original não foi modificada. A pasta copiada pode receber personalizações e uma ISO de saída futura.";
-            Status = "Cópia isolada da mídia preparada. A ISO original foi desmontada.";
+            Status = "ISO copiada. Imagem e destino detectados automaticamente; escolha a aba Componentes para continuar.";
             await LogAsync("media-prepare", watch, "success", null);
         }
         catch (Exception ex) { Status = "Falha ao preparar a cópia da mídia: " + MensagemPt(ex.Message); await LogAsync("media-prepare", watch, "failed", ex.GetType().Name); }
@@ -386,11 +400,50 @@ public sealed class BuilderViewModel : ObservableObject
             Status = "Copiando os arquivos do pendrive para uma pasta local isolada. A origem será somente lida…";
             var prepared = await _isoWorkspace.CreateFromDirectoryAsync(UsbSourceDirectory);
             MediaDirectory = prepared.MediaRoot;
+            await ConfigurePreparedMediaAsync();
+            MediaPrepared?.Invoke(this, EventArgs.Empty);
             Report = $"Cópia de instalação preparada: {prepared.MediaRoot}\nOrigem somente leitura: {prepared.Manifest.SourceIso}\nSHA-256 de install.wim/install.esd: {prepared.Manifest.SourceSha256}\n\nA mídia original do pendrive não foi alterada.";
-            Status = "Cópia do pendrive preparada e validada para personalização ou geração de ISO.";
+            Status = "Pendrive copiado. Imagem e destino detectados automaticamente; escolha a aba Componentes para continuar.";
             await LogAsync("usb-media-prepare", watch, "success", null);
         }
         catch (Exception ex) { Status = "Falha ao copiar a mídia do pendrive: " + MensagemPt(ex.Message); await LogAsync("usb-media-prepare", watch, "failed", ex.GetType().Name); }
+    }
+
+    private async Task ConfigurePreparedMediaAsync()
+    {
+        var source = FindInstallImage(MediaDirectory);
+        if (source is null) throw new InvalidDataException("A mídia copiada não contém sources\\install.wim nem sources\\install.esd.");
+        ComponentImagePath = source;
+        ComponentEditions.Clear();
+        Raise(nameof(HasComponentEditions));
+        ComponentImageIndex = "1";
+        ComponentSessionStatus = "Imagem de instalação detectada. Lendo as edições…";
+        OutputPath = Path.Combine(Path.GetDirectoryName(MediaDirectory)!, Path.GetFileName(MediaDirectory) + "-YnixOS.iso");
+        try
+        {
+            var image = await _dismImageInspector.InspectAsync(source);
+            foreach (var edition in image.Editions) ComponentEditions.Add(new(edition.Index, edition.Name, edition.Architecture));
+            Raise(nameof(HasComponentEditions));
+            SelectedComponentEdition = ComponentEditions.FirstOrDefault();
+            ComponentSessionStatus = $"{Path.GetFileName(source)} · {ComponentEditions.Count} edição(ões) encontrada(s).";
+        }
+        catch (Exception ex)
+        {
+            ComponentSessionStatus = "Imagem detectada; não foi possível listar edições: " + MensagemPt(ex.Message);
+            Raise(nameof(HasComponentEditions));
+        }
+    }
+
+    private static string? FindInstallImage(string mediaRoot)
+    {
+        if (string.IsNullOrWhiteSpace(mediaRoot) || !Directory.Exists(mediaRoot)) return null;
+        foreach (var folder in new[] { "sources", "x64\\sources", "x86\\sources", "arm64\\sources" })
+            foreach (var file in new[] { "install.wim", "install.esd" })
+            {
+                var path = Path.Combine(mediaRoot, folder, file);
+                if (File.Exists(path)) return path;
+            }
+        return null;
     }
 
     private async Task BuildIsoAsync()
