@@ -160,6 +160,14 @@ public class UnattendTests
 
 public class ProfileCustomizationTests
 {
+    [Fact] public void ReportsEffectiveDefaultsAndOptionalComputerName()
+    {
+        var profile = new CustomizationProfile("default", "Padrão", 1, "", "SEGURO", [], [], []);
+        Assert.Equal(new[] { "Idioma=pt-BR", "Região=pt-BR", "Teclado=0416:00000416", "FusoHorário=E. South America Standard Time", "Arquitetura=x64" }, ProfileCustomizationService.GetEffectiveSettings(profile));
+        var named = profile with { Settings = ["NomeComputador=YNIX-TESTE"] };
+        Assert.Equal(new[] { "Idioma=pt-BR", "Região=pt-BR", "Teclado=0416:00000416", "FusoHorário=E. South America Standard Time", "NomeComputador=YNIX-TESTE", "Arquitetura=x64" }, ProfileCustomizationService.GetEffectiveSettings(named));
+    }
+
     [Fact] public async Task AppliesCataloguedProfileSettingsAsValidatedAutounattendToMedia()
     {
         var workspace = Path.Combine(Path.GetTempPath(), $"ynix-profile-work-{Guid.NewGuid():N}"); var root = Path.Combine(workspace, "midia"); Directory.CreateDirectory(root);

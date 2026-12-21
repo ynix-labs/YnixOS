@@ -81,7 +81,7 @@ try
             var profileToApply = await serviceProvider.GetRequiredService<ProfileService>().LoadAsync(argsList[2]);
             if (profileToApply.Profile is null || profileToApply.Issues.Count > 0) { Console.WriteLine(JsonSerializer.Serialize(new { Problemas = profileToApply.Issues.Select(i => new { Codigo = i.Code, Mensagem = i.Message }) }, json)); Environment.ExitCode = 2; break; }
             var appliedProfile = await serviceProvider.GetRequiredService<ProfileCustomizationService>().ApplyAsync(profileToApply.Profile, argsList[3]);
-            Console.WriteLine(JsonSerializer.Serialize(new { Arquivo = appliedProfile.FilePath, TamanhoBytes = appliedProfile.SizeBytes, Sha256 = appliedProfile.Sha256, ConfiguracoesAplicadas = profileToApply.Profile.Settings }, json));
+            Console.WriteLine(JsonSerializer.Serialize(new { Arquivo = appliedProfile.FilePath, TamanhoBytes = appliedProfile.SizeBytes, Sha256 = appliedProfile.Sha256, ConfiguracoesSolicitadas = profileToApply.Profile.Settings, ConfiguracoesAplicadas = ProfileCustomizationService.GetEffectiveSettings(profileToApply.Profile) }, json));
             break;
         case "perfil" when argsList.Count == 4 && argsList[1] == "importar":
             Console.WriteLine(JsonSerializer.Serialize(new { Arquivo = await serviceProvider.GetRequiredService<ProfileService>().ImportAsync(argsList[2], argsList[3]) }, json));

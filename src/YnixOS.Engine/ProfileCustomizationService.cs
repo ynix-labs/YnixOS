@@ -8,6 +8,24 @@ public sealed class ProfileCustomizationService(UnattendService? unattend = null
     private readonly UnattendService _unattend = unattend ?? new();
     private readonly UnattendMediaService _media = media ?? new();
 
+    public static IReadOnlyList<string> GetEffectiveSettings(CustomizationProfile profile)
+    {
+        var values = ReadSettings(profile);
+        var effective = new List<string>
+        {
+            $"Idioma={Get("Idioma", "pt-BR")}",
+            $"Região={Get("Região", "pt-BR")}",
+            $"Teclado={Get("Teclado", "0416:00000416")}",
+            $"FusoHorário={Get("FusoHorário", "E. South America Standard Time")}",
+            $"Arquitetura={Get("Arquitetura", "x64")}"
+        };
+        if (values.TryGetValue("NomeComputador", out var computerName) && !string.IsNullOrWhiteSpace(computerName))
+            effective.Insert(4, $"NomeComputador={computerName}");
+        return effective;
+
+        string Get(string key, string fallback) => values.TryGetValue(key, out var value) ? value : fallback;
+    }
+
     public static IReadOnlyList<ValidationIssue> ValidateProfile(CustomizationProfile? profile)
     {
         var issues = ProfileValidator.Validate(profile).ToList();
@@ -35,9 +53,15 @@ public sealed class ProfileCustomizationService(UnattendService? unattend = null
 
     private static UnattendOptions CreateOptions(CustomizationProfile profile)
     {
-        var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var item in profile.Settings) { var split = item.IndexOf('='); values.Add(item[..split].Trim(), item[(split + 1)..].Trim()); }
+        var values = ReadSettings(profile);
         string Get(string key, string fallback) => values.TryGetValue(key, out var value) ? value : fallback;
         return new(Get("Idioma", "pt-BR"), Get("Região", "pt-BR"), Get("Teclado", "0416:00000416"), Get("FusoHorário", "E. South America Standard Time"), string.IsNullOrWhiteSpace(Get("NomeComputador", "")) ? null : Get("NomeComputador", ""), Get("Arquitetura", "x64"));
+    }
+
+    private static Dictionary<string, string> ReadSettings(CustomizationProfile profile)
+    {
+        var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var item in profile.Settings) { var split = item.IndexOf('='); values.Add(item[..split].Trim(), item[(split + 1)..].Trim()); }
+        return values;
     }
 }
