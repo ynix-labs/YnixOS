@@ -97,12 +97,17 @@ public sealed class ProfileService
 }
 public sealed class ImageInspector
 {
-    public async Task<ImageInfo> InspectAsync(string path, CancellationToken cancellationToken = default)
+    public Task<ImageInfo> InspectAsync(string path, CancellationToken cancellationToken = default) => InspectCoreAsync(path, calculateHash: true, cancellationToken);
+
+    /// <summary>Validates image descriptors without hashing the full file or mounting it.</summary>
+    public Task<ImageInfo> InspectStructureAsync(string path, CancellationToken cancellationToken = default) => InspectCoreAsync(path, calculateHash: false, cancellationToken);
+
+    private static async Task<ImageInfo> InspectCoreAsync(string path, bool calculateHash, CancellationToken cancellationToken)
     {
         var full = Path.GetFullPath(path);
         if (!File.Exists(full)) throw new FileNotFoundException("A ISO de origem não foi encontrada.", full);
         await using var stream = new FileStream(full, FileMode.Open, FileAccess.Read, FileShare.Read, 1024 * 1024, true);
-        var length = stream.Length; var hash = Convert.ToHexString(await SHA256.HashDataAsync(stream, cancellationToken));
+        var length = stream.Length; var hash = calculateHash ? Convert.ToHexString(await SHA256.HashDataAsync(stream, cancellationToken)) : string.Empty;
         var pvd = new byte[7]; if (length >= 32775) { stream.Position = 32768; await stream.ReadExactlyAsync(pvd, cancellationToken); }
         var pvdValid = pvd[0] == 1 && Encoding.ASCII.GetString(pvd, 1, 5) == "CD001" && pvd[6] == 1;
         var udfValid = false;
@@ -128,7 +133,7 @@ public sealed class DryRunService
         if (string.IsNullOrWhiteSpace(sourceIso) || !File.Exists(sourceIso)) issues.Add(new("source.missing", "Selecione uma ISO de origem existente."));
         else
         {
-            try { sourceInfo = await new ImageInspector().InspectAsync(sourceIso, cancellationToken); issues.AddRange(sourceInfo.Issues); }
+            try { sourceInfo = await new ImageInspector().InspectStructureAsync(sourceIso, cancellationToken); issues.AddRange(sourceInfo.Issues); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { issues.Add(new("source.read", ex.Message)); }
         }
         if (string.IsNullOrWhiteSpace(outputIso)) issues.Add(new("output.missing", "Escolha um novo caminho para a ISO de saída."));

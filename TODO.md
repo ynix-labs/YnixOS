@@ -18,7 +18,8 @@
 - [x] Documentação em PT-BR de arquitetura, instalação, compilação, segurança, troubleshooting, perfis e contribuição.
 - [x] Interface reorganizada em guias Mídia, Perfil, Instalação e Relatório; opções de instalação cabem em 1360×768 e o relatório foi reduzido.
 - [x] CLI permite importar, exportar, duplicar e comparar perfis com validação e sem sobrescrita.
-- [x] Compilação sem avisos/erros e 43 testes automatizados aprovados (última execução: 20/12/2026).
+- [x] Dry Run verifica a estrutura ISO/UDF sem montar nem calcular o hash completo; o SHA-256 permanece na inspeção explícita.
+- [x] Compilação sem avisos/erros e 44 testes automatizados aprovados (última execução: 20/12/2026).
 - [ ] Testar inspeção e preparação com uma ISO real.
 - [ ] Executar montagem/confirmação/descarte usando DISM real numa cópia de laboratório.
 - [ ] Instalar/detectar Windows ADK e reconstruir ISO real com `oscdimg`.

@@ -6,6 +6,22 @@ using YnixOS.Engine;
 namespace YnixOS.Tests;
 public class ProfileValidationTests
 {
+    [Fact] public async Task StructuralIsoCheckDoesNotComputeHash()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), $"ynix-structure-{Guid.NewGuid():N}"); Directory.CreateDirectory(directory);
+        var source = Path.Combine(directory, "source.iso");
+        try
+        {
+            var bytes = new byte[32775]; bytes[32768] = 1; System.Text.Encoding.ASCII.GetBytes("CD001").CopyTo(bytes, 32769); bytes[32774] = 1;
+            await File.WriteAllBytesAsync(source, bytes);
+            var info = await new ImageInspector().InspectStructureAsync(source);
+            Assert.Empty(info.Issues); Assert.Equal(bytes.Length, info.SizeBytes); Assert.Empty(info.Sha256);
+            var fullInspection = await new ImageInspector().InspectAsync(source);
+            Assert.Equal(64, fullInspection.Sha256.Length);
+        }
+        finally { Directory.Delete(directory, true); }
+    }
+
     [Fact] public void AcceptsSafeProfile() { var p = new CustomizationProfile("clean-everyday", "Uso diário", 1, "Perfil conservador", "SEGURO", [], [], ["Windows Update"]); Assert.Empty(ProfileValidator.Validate(p)); }
     [Fact] public void AcceptsLocalizedAdvancedRiskValue() { var p = new CustomizationProfile("avancado", "Avançado", 1, "", "AVANÇADO", [], [], []); Assert.Empty(ProfileValidator.Validate(p)); }
     [Fact] public void AcceptsLegacyEnglishRiskValue() { var p = new CustomizationProfile("legacy", "Compatibilidade", 1, "", "SAFE", [], [], []); Assert.Empty(ProfileValidator.Validate(p)); }

@@ -1,6 +1,7 @@
 # Histórico de alterações
 
 ## 0.4.0 — fluxo de mídia e imagem (2026-12-20)
+- Dry Run agora valida descritores ISO/UDF sem calcular o hash de toda a imagem; inspeção explícita continua calculando SHA-256. Adicionado teste que cobre a inspeção estrutural leve.
 - Interface reorganizada em quatro guias: Mídia, Perfil, Instalação e Relatório. Campos e ações de instalação ficam juntos sem rolagem vertical em 1360×768; relatório limitado a 220 px com rolagem interna e fonte menor.
 - CLI de perfis ganhou importação, exportação, duplicação e comparação, com validação e destinos sem sobrescrita; 43 testes aprovados.
 - Criados guias de perfis e contribuição em PT-BR, com esquema real, catálogo suportado, limites atuais e fluxo de testes.
