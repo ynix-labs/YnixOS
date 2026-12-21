@@ -1,6 +1,7 @@
 # Histórico de alterações
 
 ## 0.4.0 — fluxo de mídia e imagem (2026-12-20)
+- Copiada e validada a raiz completa do pendrive Windows x64/x86; hashes dos ESDs preservados e arquivos BIOS/UEFI confirmados. A reconstrução real percorreu a pré-validação e foi bloqueada pela ausência de `oscdimg`, sem criar saída.
 - Dry Run agora valida descritores ISO/UDF sem calcular o hash de toda a imagem; inspeção explícita continua calculando SHA-256. Adicionado teste que cobre a inspeção estrutural leve.
 - Interface reorganizada em quatro guias: Mídia, Perfil, Instalação e Relatório. Campos e ações de instalação ficam juntos sem rolagem vertical em 1360×768; relatório limitado a 220 px com rolagem interna e fonte menor.
 - CLI de perfis ganhou importação, exportação, duplicação e comparação, com validação e destinos sem sobrescrita; 43 testes aprovados.
