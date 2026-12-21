@@ -12,6 +12,8 @@ QEMU 11.2.0 para Windows x64 está extraído em `V:\Dev\QEMU`; o SHA-512 do inst
 
 Pendente para o MVP: validar `autounattend.xml` no Windows SIM para a compilação alvo e continuar a cobertura de inspeção/edição e personalizações suportadas conforme o checklist abaixo. A ISO de laboratório e os resultados detalhados ficam em `work/iso-lab` (ignorado pelo Git).
 
+Tentativa de validação Windows SIM: o XML foi carregado e reconhecido, mas a janela não elevada ficou em 10% ao montar o WIM. A Microsoft documenta que abrir imagens WIM e gerar catálogos exige permissões administrativas. O SIM elevado foi iniciado, porém a ferramenta de controle de interface não pode operar janelas com integridade superior; por isso o catálogo e a validação contextual do XML permanecem pendentes. A validação estrutural da CLI e o boot visual da mídia continuam aprovados, mas não substituem esse passo.
+
 Projeto: `V:\Projetos\CSharp\YnixOS`; repositório público: https://github.com/ynix-labs/YnixOS.
 
 Todo o texto de interface, mensagens, exemplos e documentação foi ajustado para português do Brasil; nomes técnicos de API, opções XML e aliases da CLI continuam conforme seus formatos públicos. A janela usa guias Mídia, Perfil, Instalação e Relatório, ajusta os campos conforme a largura e mantém os controles de minimizar/maximizar/fechar. Conferida em 1360×768: a guia Instalação cabe sem rolagem; o relatório está limitado a 220 px com fonte 10 e rolagem interna quando o conteúdo excede a área.
