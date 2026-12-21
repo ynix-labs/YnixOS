@@ -24,6 +24,7 @@ public sealed class AsyncCommand(Func<Task> execute) : ICommand
 
 public sealed class BuilderViewModel : ObservableObject
 {
+    public System.Collections.ObjectModel.ObservableCollection<string> RecentLogs { get; } = [];
     private string _isoPath = ""; private string _usbSourceDirectory = ""; private string _outputPath = ""; private string _answerFilePath = ""; private string _mediaDirectory = ""; private string _uiLanguage = "pt-BR"; private string _userLocale = "pt-BR"; private string _inputLocale = "0416:00000416"; private string _timeZone = "E. South America Standard Time"; private string _computerName = ""; private string _architecture = "x64"; private string _status = "Pronto. Selecione uma ISO para analisar."; private string _report = "Nenhuma imagem foi analisada ainda."; private CustomizationProfile? _selectedProfile;
     private readonly string _profileDirectory = Path.Combine(AppContext.BaseDirectory, "profiles");
     private readonly StructuredFileLogger _logger;
@@ -39,6 +40,7 @@ public sealed class BuilderViewModel : ObservableObject
     public BuilderViewModel(StructuredFileLogger logger, ProfileService profiles, IsoInspectionService isoInspection, DryRunService dryRun, UnattendService unattend, UnattendFileService unattendFiles, UnattendMediaService unattendMedia, ProfileCustomizationService profileCustomization, IsoWorkspaceService isoWorkspace, IsoBuildService isoBuild)
     {
         _logger = logger; _profiles = profiles; _isoInspection = isoInspection; _dryRun = dryRun; _unattend = unattend; _unattendFiles = unattendFiles; _unattendMedia = unattendMedia; _profileCustomization = profileCustomization; _isoWorkspace = isoWorkspace; _isoBuild = isoBuild;
+        RecentLogs.Add($"{DateTime.Now:HH:mm:ss}  Aplicativo iniciado  ·  pronto");
         InspectIsoCommand = new AsyncCommand(InspectIsoAsync); ValidateProfileCommand = new AsyncCommand(ValidateProfileAsync); ApplyProfileCommand = new AsyncCommand(ApplyProfileAsync); DryRunCommand = new AsyncCommand(RunDryRunAsync); GenerateUnattendCommand = new AsyncCommand(GenerateUnattendAsync); ValidateUnattendCommand = new AsyncCommand(ValidateUnattendAsync); ApplyUnattendCommand = new AsyncCommand(ApplyUnattendAsync); PrepareMediaCommand = new AsyncCommand(PrepareMediaAsync); PrepareUsbMediaCommand = new AsyncCommand(PrepareUsbMediaAsync); BuildIsoCommand = new AsyncCommand(BuildIsoAsync);
     }
     public System.Collections.ObjectModel.ObservableCollection<CustomizationProfile> Profiles { get; } = [];
@@ -272,6 +274,10 @@ public sealed class BuilderViewModel : ObservableObject
 
     private Task LogAsync(string operation, System.Diagnostics.Stopwatch watch, string result, string? errorCode)
     {
-        watch.Stop(); return _logger.WriteAsync(new(DateTimeOffset.UtcNow, Guid.NewGuid().ToString("N"), "desktop", operation, result == "success" ? 0 : 1, watch.ElapsedMilliseconds, result, errorCode, []));
+        watch.Stop();
+        var timestamp = DateTime.Now.ToString("HH:mm:ss");
+        RecentLogs.Insert(0, $"{timestamp}  {operation}  ·  { (result == "success" ? "concluído" : result == "failed" ? "falhou" : "bloqueado")}{(errorCode is null ? "" : $"  ({errorCode})")}");
+        while (RecentLogs.Count > 4) RecentLogs.RemoveAt(RecentLogs.Count - 1);
+        return _logger.WriteAsync(new(DateTimeOffset.UtcNow, Guid.NewGuid().ToString("N"), "desktop", operation, result == "success" ? 0 : 1, watch.ElapsedMilliseconds, result, errorCode, []));
     }
 }

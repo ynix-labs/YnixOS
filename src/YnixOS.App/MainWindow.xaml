@@ -90,6 +90,7 @@
             </Border>
             <TabControl Grid.Row="2" x:Name="MainTabs">
                 <TabItem Header="Mídia">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" CanContentScroll="False">
                     <Grid Margin="12">
                         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
                         <UniformGrid x:Name="MediaSourceCards" Grid.Row="0" Columns="2">
@@ -120,9 +121,10 @@
                                 </StackPanel>
                             </GroupBox>
                         </UniformGrid>
-                    </Grid>
+                    </Grid></ScrollViewer>
                 </TabItem>
                 <TabItem Header="Perfil">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" CanContentScroll="False">
                     <Grid Margin="14">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                         <GroupBox Header="Perfil disponível">
@@ -137,9 +139,10 @@
                                 <TextBlock Text="Idioma, região, teclado, fuso, nome e arquitetura são aplicados pelo XML autônomo. Remoção AppX permanece bloqueada até existir catálogo compatível." Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,8,0,0"/>
                             </StackPanel>
                         </GroupBox>
-                    </Grid>
+                    </Grid></ScrollViewer>
                 </TabItem>
                 <TabItem Header="Instalação">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" CanContentScroll="False">
                     <Grid Margin="12">
                         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
                         <GroupBox Header="Cópia de mídia">
@@ -167,18 +170,25 @@
                             <Button Content="Selecionar XML…" Click="ChooseAnswerFile_Click"/><Button Content="Validar XML" Command="{Binding ValidateUnattendCommand}"/>
                             <Button Content="Aplicar XML" Command="{Binding ApplyUnattendCommand}"/><Button Content="Gerar ISO" Command="{Binding BuildIsoCommand}"/>
                         </WrapPanel>
-                    </Grid>
+                    </Grid></ScrollViewer>
                 </TabItem>
                 <TabItem Header="Relatório">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" CanContentScroll="False">
                     <Grid Margin="12">
                         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
                         <TextBlock Text="Último resultado da operação" Foreground="{StaticResource Muted}" Margin="0,0,0,6"/>
                         <TextBox Grid.Row="1" Text="{Binding Report}" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" FontFamily="Consolas" FontSize="10" VerticalContentAlignment="Top" MaxHeight="220" VerticalAlignment="Top"/>
-                    </Grid>
+                    </Grid></ScrollViewer>
                 </TabItem>
             </TabControl>
             <Border Grid.Row="3" Background="#141A22" BorderBrush="{StaticResource Stroke}" BorderThickness="1" CornerRadius="4" Padding="8,5" Margin="0,7,0,0">
-                <TextBlock Text="{Binding Status}" Foreground="{StaticResource Muted}" FontSize="11.5" TextTrimming="CharacterEllipsis" ToolTip="{Binding Status}"/>
+                <Grid>
+                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                    <TextBlock Text="{Binding Status}" Foreground="{StaticResource Muted}" FontSize="11" TextTrimming="CharacterEllipsis" ToolTip="{Binding Status}"/>
+                    <ItemsControl Grid.Row="1" ItemsSource="{Binding RecentLogs}" Margin="0,3,0,0" MaxHeight="56">
+                        <ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" Foreground="#82CFEA" FontSize="10" TextTrimming="CharacterEllipsis"/></DataTemplate></ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </Grid>
             </Border>
         </Grid>
     </Grid>

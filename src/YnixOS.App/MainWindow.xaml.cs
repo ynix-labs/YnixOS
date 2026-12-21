@@ -1,6 +1,8 @@
 using Microsoft.Win32;
 using System.Windows;
 using System.Windows.Input;
+using System.Windows.Interop;
+using System.Runtime.InteropServices;
 
 namespace YnixOS.App;
 public partial class MainWindow : Window
@@ -11,6 +13,10 @@ public partial class MainWindow : Window
         _viewModel = viewModel;
         InitializeComponent();
         DataContext = _viewModel;
+        SourceInitialized += (_, _) =>
+        {
+            if (PresentationSource.FromVisual(this) is HwndSource source) source.AddHook(MaximizeToWorkArea);
+        };
         Loaded += async (_, _) => { AjustarJanelaÀÁreaDeTrabalho(); AtualizarColunas(); await _viewModel.LoadProfilesAsync(); };
     }
     private void AjustarJanelaÀÁreaDeTrabalho()
@@ -24,8 +30,34 @@ public partial class MainWindow : Window
         Height = Math.Min(Height, limiteAlturaInicial);
         Left = area.Left + Math.Max(0, (area.Width - Width) / 2);
         Top = area.Top + Math.Max(0, (area.Height - Height) / 2);
-        // Não definir MaxWidth/MaxHeight: o estado maximizado precisa ocupar toda a área útil do monitor.
     }
+
+    // Janelas WPF sem moldura podem maximizar sobre a barra de tarefas. Informa ao Windows
+    // o retângulo de trabalho do monitor para que o estado maximizado respeite a área útil.
+    private static IntPtr MaximizeToWorkArea(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        const int WmGetMinMaxInfo = 0x0024;
+        if (message != WmGetMinMaxInfo) return IntPtr.Zero;
+        var monitor = MonitorFromWindow(hwnd, 2);
+        if (monitor == IntPtr.Zero) return IntPtr.Zero;
+        var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
+        if (!GetMonitorInfo(monitor, ref info)) return IntPtr.Zero;
+        var limits = Marshal.PtrToStructure<MinMaxInfo>(lParam);
+        limits.MaxPosition.X = info.Work.Left - info.Monitor.Left;
+        limits.MaxPosition.Y = info.Work.Top - info.Monitor.Top;
+        limits.MaxSize.X = info.Work.Right - info.Work.Left;
+        limits.MaxSize.Y = info.Work.Bottom - info.Work.Top;
+        Marshal.StructureToPtr(limits, lParam, true);
+        handled = true;
+        return IntPtr.Zero;
+    }
+
+    [StructLayout(LayoutKind.Sequential)] private struct Point { public int X; public int Y; }
+    [StructLayout(LayoutKind.Sequential)] private struct MinMaxInfo { public Point Reserved; public Point MaxSize; public Point MaxPosition; public Point MinTrackSize; public Point MaxTrackSize; }
+    [StructLayout(LayoutKind.Sequential)] private struct Rect { public int Left; public int Top; public int Right; public int Bottom; }
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Auto)] private struct MonitorInfo { public int Size; public Rect Monitor; public Rect Work; public uint Flags; }
+    [DllImport("user32.dll")] private static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint flags);
+    [DllImport("user32.dll", CharSet = CharSet.Auto)] [return: MarshalAs(UnmanagedType.Bool)] private static extern bool GetMonitorInfo(IntPtr monitor, ref MonitorInfo info);
     private void ChooseIso_Click(object sender, RoutedEventArgs e) { var dialog = new OpenFileDialog { Title = "Selecione a ISO original do Windows", Filter = "Imagens ISO (*.iso)|*.iso|Todos os arquivos (*.*)|*.*", CheckFileExists = true, Multiselect = false }; if (dialog.ShowDialog(this) == true) _viewModel.IsoPath = dialog.FileName; }
     private void ChooseOutput_Click(object sender, RoutedEventArgs e) { var dialog = new SaveFileDialog { Title = "Escolha um novo destino para a ISO", Filter = "Imagem ISO (*.iso)|*.iso", AddExtension = true, DefaultExt = ".iso", OverwritePrompt = false, CheckPathExists = true }; if (dialog.ShowDialog(this) == true) _viewModel.OutputPath = dialog.FileName; }
     private void ChooseAnswerFile_Click(object sender, RoutedEventArgs e) { var dialog = new OpenFileDialog { Title = "Selecione um XML de instalação autônoma", Filter = "Arquivos XML (*.xml)|*.xml|Todos os arquivos (*.*)|*.*", CheckFileExists = true, Multiselect = false }; if (dialog.ShowDialog(this) == true) _viewModel.AnswerFilePath = dialog.FileName; }
